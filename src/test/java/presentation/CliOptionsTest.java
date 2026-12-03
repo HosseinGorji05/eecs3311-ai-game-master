@@ -128,4 +128,24 @@ class CliOptionsTest {
         assertTrue(error("--gui", "--input", "examples/task.txt").startsWith("--input cannot be used with --gui"));
         assertTrue(error("gui", "--input", "examples/task.txt").startsWith("--input cannot be used with --gui"));
     }
+
+    @Test
+    void theEvaluationSessionIsAFlagThatCombinesWithLlmAndSeed() throws Exception {
+        assertFalse(parse().evalSession());
+        assertTrue(parse("--eval-session").evalSession());
+
+        CliOptions options = parse("--eval-session", "--llm", "offline", "--seed", "7");
+
+        assertTrue(options.evalSession());
+        assertEquals("offline", options.provider());
+        assertEquals(7L, options.seed());
+    }
+
+    @Test
+    void theEvaluationSessionCannotBeCombinedWithTheGuiOrAnInputFile() {
+        assertTrue(error("--eval-session", "--gui").startsWith("--eval-session cannot be used with --gui"));
+        assertTrue(error("gui", "--eval-session").startsWith("--eval-session cannot be used with --gui"));
+        assertTrue(error("--eval-session", "--input", "x.txt").startsWith("--eval-session cannot be used with --input"));
+        assertEquals("Option --eval-session takes no value.", error("--eval-session=yes"));
+    }
 }

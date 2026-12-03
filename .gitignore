@@ -44,3 +44,7 @@ config.local.json
 
 # Saved games (F10)
 saves/
+
+# Stage 3 (KUMA): local run output and the copied jar (kuma/my-agent.jar is also covered by *.jar)
+kuma/results/
+kuma/.venv/

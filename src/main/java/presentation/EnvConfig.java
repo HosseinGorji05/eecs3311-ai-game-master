@@ -59,6 +59,14 @@ public final class EnvConfig {
         return new EnvConfig(fileValues, environment);
     }
 
+    /**
+     * This configuration without the {@code .env} file's values: only the environment variables. The KUMA
+     * evaluation session uses it, so its keys come only from the environment.
+     */
+    public EnvConfig environmentOnly() {
+        return new EnvConfig(Map.of(), environment);
+    }
+
     /** The {@code KEY=VALUE} pairs in the lines; a later line wins over an earlier one with the same key. */
     static Map<String, String> parse(List<String> lines) {
         Map<String, String> values = new HashMap<>();

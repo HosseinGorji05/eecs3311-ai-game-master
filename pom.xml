@@ -17,13 +17,39 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <junit.version>5.10.2</junit.version>
         <gson.version>2.10.1</gson.version>
+        <!-- Stage 3 (KUMA): the versions of the course template's tested route -->
+        <otel.version>1.68.0</otel.version>
+        <okhttp.version>5.5.1</okhttp.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- The OTLP exporter's sender (opentelemetry-exporter-sender-okhttp) uses okhttp-jvm, not okhttp;
+                 pin the artifact that is actually on the class path. -->
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp-jvm</artifactId>
+                <version>${okhttp.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
             <version>${gson.version}</version>
+        </dependency>
+        <!-- Stage 3: per-input trace export for the KUMA evaluation session (evaluation package) -->
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk</artifactId>
+            <version>${otel.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-otlp</artifactId>
+            <version>${otel.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -34,7 +60,8 @@
     </dependencies>
 
     <build>
-        <!-- ./mvnw -q package builds target/ai-game-master.jar (with Gson): java -jar target/ai-game-master.jar -->
+        <!-- ./mvnw -q package builds target/ai-game-master.jar (with its dependencies): java -jar target/ai-game-master.jar;
+             the option eval-session (two dashes) starts the KUMA evaluation entry point, see evaluation.EvalMain -->
         <finalName>ai-game-master</finalName>
         <plugins>
             <plugin>
@@ -76,6 +103,8 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>presentation.GameApp</mainClass>
                                 </transformer>
+                                <!-- merges META-INF/services, so the OTLP exporter finds its HTTP sender -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
                             <filters>
                                 <filter>

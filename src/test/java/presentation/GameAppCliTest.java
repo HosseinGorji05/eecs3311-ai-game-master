@@ -174,4 +174,52 @@ class GameAppCliTest {
         assertEquals(GameApp.EXIT_OK, run("", "--gui", "--llm", "offline"));
         assertEquals(GameApp.NO_DISPLAY + "\n", out());
     }
+
+    @Test
+    void theEvaluationSessionWithoutAKeyExitsOneAndPrintsOnlyToStandardError() {
+        assertEquals(1, run("", "--eval-session"));
+
+        assertEquals("", out(), "standard output is reserved for JSON answers");
+        assertTrue(err().contains("no API key for deepseek"), err());
+    }
+
+    @Test
+    void theEvaluationSessionAnswersJsonLinesAndNeverStartsTheTerminalGame() {
+        EnvConfig offlineAllowed = new EnvConfig(Map.of(), Map.of("EVAL_ALLOW_OFFLINE", "1"));
+        outBytes = new ByteArrayOutputStream();
+        errBytes = new ByteArrayOutputStream();
+
+        int code = GameApp.run(new String[] {"--eval-session", "--llm", "offline", "--seed", "1"}, offlineAllowed,
+                new ByteArrayInputStream("{\"id\":\"1\",\"input\":\"look\"}\n".getBytes(StandardCharsets.UTF_8)),
+                new PrintStream(outBytes, true, StandardCharsets.UTF_8),
+                new PrintStream(errBytes, true, StandardCharsets.UTF_8));
+
+        assertEquals(GameApp.EXIT_OK, code);
+        String[] lines = out().split("\n");
+        assertEquals(1, lines.length, out());
+        assertTrue(lines[0].startsWith("{\"id\":\"1\",\"output\":"), lines[0]);
+        assertFalse(out().contains("=== AI Game Master ==="), "no terminal game");
+    }
+
+    @Test
+    void theEvaluationSessionIgnoresTheDotEnvValues() {
+        EnvConfig fileOnly = new EnvConfig(Map.of("DEEPSEEK_API_KEY", "from-dot-env"), Map.of());
+        outBytes = new ByteArrayOutputStream();
+        errBytes = new ByteArrayOutputStream();
+
+        int code = GameApp.run(new String[] {"--eval-session"}, fileOnly, new ByteArrayInputStream(new byte[0]),
+                new PrintStream(outBytes, true, StandardCharsets.UTF_8),
+                new PrintStream(errBytes, true, StandardCharsets.UTF_8));
+
+        assertEquals(1, code, "a key only in .env does not count in the evaluation session");
+        assertTrue(err().contains("does not read .env"), err());
+    }
+
+    @Test
+    void theEvaluationSessionWithTheOfflineProviderButWithoutTheLocalTestFlagExitsOne() {
+        assertEquals(1, run("{\"id\":\"1\",\"input\":\"look\"}\n", "--eval-session", "--llm", "offline"));
+
+        assertEquals("", out(), "no answer and no terminal game");
+        assertTrue(err().contains("EVAL_ALLOW_OFFLINE=1"), err());
+    }
 }

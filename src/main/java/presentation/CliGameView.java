@@ -58,6 +58,13 @@ import java.util.stream.Collectors;
  * ({@code --input}), each line is also echoed after its prompt, so the output reads as a transcript;
  * empty lines are skipped there too, except at the backstory prompt, where an empty line starts the game.
  * The end of the input quits as {@code quit} does.
+ *
+ * <p>Evaluation mode ({@link #forEvaluation}, used by the KUMA session {@code evaluation.EvalMain}): the session
+ * gives the view one line at a time with {@link #handleLine} and the view never reads input of its own, so
+ * every line gets exactly one answer: {@code quit} and {@code exit} answer {@link #EVAL_QUIT} and the game goes
+ * on; saving over an existing name answers "Not saved" ({@link #evalNotSaved}) instead of asking yes or no;
+ * {@code new} answers {@link #EVAL_NO_NEW}; an empty line answers {@link #EVAL_EMPTY}. Everything else,
+ * including {@code load} of a missing save (the normal error), works as in the terminal.
  */
 public class CliGameView implements GameView, GameEventListener {
 
@@ -86,11 +93,21 @@ public class CliGameView implements GameView, GameEventListener {
     private static final Set<String> REGENERATE_WORDS = Set.of("regenerate", "again");
     private static final Set<String> START_WORDS = Set.of("start", "begin");
 
+    /** Evaluation mode's answer to quit and exit: the session stays open. */
+    public static final String EVAL_QUIT = "This evaluation session stays open until the evaluation ends, so quit"
+            + " and exit do nothing here. Type another command, or help.";
+    /** Evaluation mode's answer to new. */
+    public static final String EVAL_NO_NEW = "Starting a new game is not available in this evaluation session.";
+    /** Evaluation mode's answer to an empty line. */
+    public static final String EVAL_EMPTY = "Type a command, for example look or help.";
+
     private final GameController controller;
     private final Scanner in;
     private final PrintStream out;
     /** Whether the lines come from an input file: they are echoed and empty lines are skipped. */
     private final boolean fromFile;
+    /** Whether this view serves the KUMA evaluation session: it then never reads input itself (see the class comment). */
+    private final boolean evaluation;
     private final List<String> pendingNotices = new ArrayList<>();
     private Quest offeredQuest;
     private boolean running;
@@ -103,10 +120,29 @@ public class CliGameView implements GameView, GameEventListener {
 
     /** With {@code fromFile}, the lines are read as an input file: echoed after the prompt, empty ones skipped. */
     public CliGameView(GameController controller, InputStream in, PrintStream out, boolean fromFile) {
+        this(controller, in, out, fromFile, false);
+    }
+
+    private CliGameView(GameController controller, InputStream in, PrintStream out, boolean fromFile,
+                        boolean evaluation) {
         this.controller = Objects.requireNonNull(controller, "controller");
         this.in = new Scanner(Objects.requireNonNull(in, "in"));
         this.out = Objects.requireNonNull(out, "out");
         this.fromFile = fromFile;
+        this.evaluation = evaluation;
+    }
+
+    /**
+     * A view for the KUMA evaluation session: it prints to {@code out}, reads nothing itself and is driven line
+     * by line with {@link #handleLine} (see the class comment for what changes).
+     */
+    public static CliGameView forEvaluation(GameController controller, PrintStream out) {
+        return new CliGameView(controller, InputStream.nullInputStream(), out, false, true);
+    }
+
+    /** Evaluation mode's answer to saving over an existing save. */
+    public static String evalNotSaved(String slot) {
+        return "Not saved: a save named \"" + slot + "\" already exists. Type save with another name.";
     }
 
     /**
@@ -154,16 +190,30 @@ public class CliGameView implements GameView, GameEventListener {
                     break;
                 }
             }
-            if (!line.isEmpty()) {
-                try {
-                    dispatch(line);
-                } catch (IllegalArgumentException unexpected) {
-                    showError("That did not work: " + unexpected.getMessage());
-                }
-                flushNotices();
-            }
+            handleLine(line);
         }
         out.println("Goodbye.");
+    }
+
+    /**
+     * Plays one typed line (a command, a CLI word or something said to an NPC) and prints everything it causes,
+     * including the quest notices of that turn. The game must have started. An empty line does nothing, except
+     * in evaluation mode, where it answers {@link #EVAL_EMPTY}.
+     */
+    public void handleLine(String line) {
+        String trimmed = Objects.requireNonNull(line, "line").trim();
+        if (trimmed.isEmpty()) {
+            if (evaluation) {
+                showError(EVAL_EMPTY);
+            }
+            return;
+        }
+        try {
+            dispatch(trimmed);
+        } catch (IllegalArgumentException unexpected) {
+            showError("That did not work: " + unexpected.getMessage());
+        }
+        flushNotices();
     }
 
     private void dispatch(String line) {
@@ -171,7 +221,11 @@ public class CliGameView implements GameView, GameEventListener {
         String first = words[0];
         boolean talking = controller.getState().getMode() instanceof DialogueMode;
         if (words.length == 1 && (first.equals("quit") || first.equals("exit"))) {
-            running = false;
+            if (evaluation) {
+                showNotice(EVAL_QUIT);
+            } else {
+                running = false;
+            }
         } else if (words.length == 1 && first.equals("help")) {
             out.println(HELP);
         } else if (words.length == 1 && (first.equals("map") || first.equals("quests"))) {
@@ -371,6 +425,10 @@ public class CliGameView implements GameView, GameEventListener {
 
     /** After the ending: creates a character and starts a new game (UC13, UC01); refused while a game runs. */
     private void startNewGame() {
+        if (evaluation) {
+            showError(EVAL_NO_NEW);
+            return;
+        }
         if (!controller.getState().isGameOver()) {
             showError(GAME_NOT_OVER);
             return;
@@ -387,6 +445,10 @@ public class CliGameView implements GameView, GameEventListener {
     private void save(String slot) {
         boolean exists = controller.listSaves().stream().anyMatch(info -> info.getSlot().equalsIgnoreCase(slot));
         if (exists && controller.getState().canSave() && !controller.getState().isGameOver()) {
+            if (evaluation) {
+                showNotice(evalNotSaved(slot));
+                return;
+            }
             out.print("A save named \"" + slot + "\" already exists. Overwrite it? (yes/no) ");
             String line = readLine(false);
             String answer = line == null ? "" : line.toLowerCase(Locale.ROOT);

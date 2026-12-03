@@ -8,11 +8,15 @@ import java.util.Set;
  * The command-line options of {@link GameApp}, parsed from its arguments.
  *
  * <p>Options: {@code --llm deepseek|groq|offline}, {@code --input <file>}, {@code --seed <number>},
- * {@code --gui} and {@code --help} ({@code -h}); an option with a value can also be written
+ * {@code --gui}, {@code --eval-session} and {@code --help} ({@code -h}); an option with a value can also be written
  * {@code --llm=offline}. The older positional forms still work, because the README and the demo videos
  * use them: {@code gui} starts the GUI and any other word names the provider, e.g. {@code gui groq} or
  * {@code offline}. An unknown positional provider is kept as given (the game then plays offline with a
  * notice, as before); an unknown {@code --llm} value is a usage error.
+ *
+ * <p>{@code --eval-session} starts the KUMA evaluation session ({@code evaluation.EvalMain}) instead of the game's
+ * own views: JSON lines on standard input and output. It can be combined with {@code --llm} and {@code --seed},
+ * not with {@code --gui}, {@code --input} or a positional {@code gui}.
  */
 final class CliOptions {
 
@@ -27,6 +31,7 @@ final class CliOptions {
               --input <file>               read every line the player would type from <file>, not the keyboard
               --seed <number>              fixed dice seed: the same input file gives the same rolls
               --gui                        open the game window (Swing GUI) instead of the terminal game
+              --eval-session               KUMA evaluation: one JSON line in, one JSON line out, per input
               --help, -h                   print this help and exit
 
             Input files: one line per thing the player types (name, class, an empty line to accept the
@@ -47,6 +52,7 @@ final class CliOptions {
 
     private boolean help;
     private boolean gui;
+    private boolean evalSession;
     private String provider;
     private Path input;
     private Long seed;
@@ -82,6 +88,10 @@ final class CliOptions {
                     noValue(name, value);
                     options.gui = true;
                 }
+                case "--eval-session" -> {
+                    noValue(name, value);
+                    options.evalSession = true;
+                }
                 case "--llm", "--input", "--seed" -> {
                     if (value == null) {
                         if (i + 1 >= args.length || args[i + 1].trim().startsWith("--") || args[i + 1].isBlank()) {
@@ -99,6 +109,13 @@ final class CliOptions {
         }
         if (options.gui && options.input != null) {
             throw new UsageException("--input cannot be used with --gui: the window does not read an input file.");
+        }
+        if (options.evalSession && options.gui) {
+            throw new UsageException("--eval-session cannot be used with --gui: the evaluation session has no window.");
+        }
+        if (options.evalSession && options.input != null) {
+            throw new UsageException("--eval-session cannot be used with --input: the evaluation session reads JSON"
+                    + " lines from standard input.");
         }
         return options;
     }
@@ -165,6 +182,11 @@ final class CliOptions {
 
     boolean gui() {
         return gui;
+    }
+
+    /** Whether to start the KUMA evaluation session (JSON lines) instead of the game. */
+    boolean evalSession() {
+        return evalSession;
     }
 
     /** The provider given on the command line, or {@code null} to use the configuration. */

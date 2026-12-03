@@ -1,6 +1,7 @@
 package presentation;
 
 import engine.core.DiceRoller;
+import evaluation.EvalMain;
 import llm.DeepSeekClient;
 import llm.GroqClient;
 import llm.LLMClient;
@@ -17,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -35,6 +37,9 @@ import java.util.function.Consumer;
  * unless {@code DEEPSEEK_MODEL} or {@code GROQ_MODEL} names another. Without a key, and for
  * {@code offline}, a {@link ScriptedLLMClient} without answers makes the action interpreter use its
  * keyword parser (basic-command mode).
+ *
+ * <p>{@code --eval-session} hands over to the KUMA evaluation session ({@link EvalMain}) with the environment
+ * only (no {@code .env}); it never opens a window or the terminal game.
  */
 public class GameApp {
 
@@ -46,13 +51,20 @@ public class GameApp {
     private static final String GROQ_KEY_PREFIX = "gsk_";
     private static final String DEEPSEEK_KEY_PREFIX = "sk-";
 
+    /** The option that starts the KUMA evaluation session ({@link EvalMain}). */
+    static final String EVAL_SESSION_OPTION = "--eval-session";
+
     /** Exit code of a normal end (and of {@code --help}). */
     static final int EXIT_OK = 0;
     /** Exit code of a wrong command line or an input file that cannot be read. */
     static final int EXIT_USAGE = 2;
 
     public static void main(String[] args) {
-        int code = run(args, EnvConfig.load(Path.of(".env"), System.getenv()), System.in, System.out, System.err,
+        // The evaluation session takes its keys from the environment only, so it does not even read .env.
+        EnvConfig config = List.of(args).contains(EVAL_SESSION_OPTION)
+                ? new EnvConfig(Map.of(), System.getenv())
+                : EnvConfig.load(Path.of(".env"), System.getenv());
+        int code = run(args, config, System.in, System.out, System.err,
                 GraphicsEnvironment.isHeadless(), SwingGameView::launch);
         if (code != EXIT_OK) {
             System.exit(code);
@@ -92,6 +104,9 @@ public class GameApp {
             out.println(CliOptions.USAGE);
             return EXIT_OK;
         }
+        if (options.evalSession()) {
+            return EvalMain.run(options.provider(), options.seed(), config.environmentOnly(), in, out, err);
+        }
         if (options.gui() && headless) {
             out.println(NO_DISPLAY);
             return EXIT_OK;
@@ -111,8 +126,7 @@ public class GameApp {
                 return usageError("Input file cannot be read: " + file + " (" + unreadable.getMessage() + ")", err);
             }
         }
-        String provider = options.provider() != null ? options.provider()
-                : config.get(EnvConfig.LLM_PROVIDER).orElse(DEFAULT_PROVIDER);
+        String provider = provider(options.provider(), config);
         DiceRoller dice = new DiceRoller(options.seed() != null ? options.seed() : System.nanoTime());
         GameController controller = new GameController(createLlmClient(provider, config, out), dice);
         if (config.get(EnvConfig.LLM_DEBUG).filter("true"::equalsIgnoreCase).isPresent()) {
@@ -152,12 +166,46 @@ public class GameApp {
     }
 
     /**
+     * The provider to use: the one given on the command line if any ({@code null} if none), else
+     * {@code LLM_PROVIDER} from the configuration, else {@value #DEFAULT_PROVIDER}.
+     */
+    public static String provider(String commandLine, EnvConfig config) {
+        return commandLine != null ? commandLine : config.get(EnvConfig.LLM_PROVIDER).orElse(DEFAULT_PROVIDER);
+    }
+
+    /** Whether {@code provider} is one {@link #createLlmClient} knows: deepseek, groq or offline (any case). */
+    public static boolean isKnownProvider(String provider) {
+        return provider != null && CliOptions.PROVIDERS.contains(provider.trim().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * The name of the setting that holds {@code provider}'s API key ({@code DEEPSEEK_API_KEY} or
+     * {@code GROQ_API_KEY}), or {@code null} for offline and unknown providers.
+     */
+    public static String apiKeySetting(String provider) {
+        return switch (provider.trim().toLowerCase(Locale.ROOT)) {
+            case "deepseek" -> EnvConfig.DEEPSEEK_API_KEY;
+            case "groq" -> EnvConfig.GROQ_API_KEY;
+            default -> null;
+        };
+    }
+
+    /**
+     * Whether a key for {@code provider} is set: its own ({@link #apiKeySetting}) or {@code LLM_API_KEY}, as
+     * {@link #createLlmClient} reads them. Never returns or prints the key.
+     */
+    public static boolean hasApiKey(String provider, EnvConfig config) {
+        String setting = apiKeySetting(provider);
+        return setting != null && apiKey(config, setting).isPresent();
+    }
+
+    /**
      * The client for the provider, or the offline client with a one-line notice on {@code out} if
      * its key is missing or the provider is unknown. The notice also says when the other provider's
      * key is set, and a warning is printed when a key looks like the other provider's (by its public
      * prefix). Keys are never printed.
      */
-    static LLMClient createLlmClient(String provider, EnvConfig config, PrintStream out) {
+    public static LLMClient createLlmClient(String provider, EnvConfig config, PrintStream out) {
         String name = provider.trim().toLowerCase(Locale.ROOT);
         switch (name) {
             case "offline":

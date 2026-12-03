@@ -19,6 +19,7 @@ import engine.commands.ActionProposal;
 import engine.commands.ActionResult;
 import engine.commands.CommandFactory;
 import engine.commands.GameCommand;
+import engine.core.CommandObserver;
 import engine.core.DiceRoller;
 import engine.core.DialogueMode;
 import engine.core.Ending;
@@ -196,6 +197,14 @@ public class GameController {
     }
 
     /**
+     * Who is told about every command the rules engine processes, with the proposal it was built from and its
+     * result (the KUMA evaluation session records them); {@link CommandObserver#NONE} by default.
+     */
+    public void setCommandObserver(CommandObserver observer) {
+        rules.setCommandObserver(observer);
+    }
+
+    /**
      * Which language model the game uses, for the views: the provider and model, e.g.
      * {@code "groq (openai/gpt-oss-20b)"}, or {@code "offline"} without a real provider. It never holds any
      * part of a key.
@@ -350,7 +359,8 @@ public class GameController {
         }
         List<ActionResult> effects = List.of();
         if (reply.getSideEffect() != null) {
-            effects = rules.executeAll(List.of(commandFactory.create(reply.getSideEffect())), state);
+            effects = rules.executeAll(List.of(reply.getSideEffect()),
+                    List.of(commandFactory.create(reply.getSideEffect())), state);
         }
         String speech = npc.getName() + ": \"" + reply.getText() + "\"";
         views.forEach(view -> view.showNarration(speech));
@@ -520,7 +530,7 @@ public class GameController {
                 return error("Say what to " + action + ".", false);
             }
         }
-        List<ActionResult> results = rules.executeAll(commands, state);
+        List<ActionResult> results = rules.executeAll(proposals, commands, state);
         String resultText = Narrator.template(results);
         String narration = narrate ? narrated(results, resultText, noticeShown) : resultText;
         boolean gameOver = state.isGameOver();

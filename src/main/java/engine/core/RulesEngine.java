@@ -1,6 +1,7 @@
 package engine.core;
 
 import engine.character.Combatant;
+import engine.commands.ActionProposal;
 import engine.commands.ActionResult;
 import engine.commands.ActionType;
 import engine.commands.GameCommand;
@@ -40,22 +41,48 @@ public class RulesEngine {
 
     private final DiceRoller dice;
     private final GameEventBus eventBus;
+    private CommandObserver observer = CommandObserver.NONE;
 
     public RulesEngine(DiceRoller dice, GameEventBus eventBus) {
         this.dice = Objects.requireNonNull(dice, "dice");
         this.eventBus = Objects.requireNonNull(eventBus, "eventBus");
     }
 
+    /** Who is told about each command processed from now on; {@link CommandObserver#NONE} (the default) for nobody. */
+    public void setCommandObserver(CommandObserver observer) {
+        this.observer = Objects.requireNonNull(observer, "observer");
+    }
+
     /**
-     * Runs the commands in order and then advances the turn once.
+     * Runs the commands in order and then advances the turn once. The observer gets no proposals.
      *
      * @return one result per command, in the same order
      */
     public List<ActionResult> executeAll(List<GameCommand> commands, GameState state) {
         Objects.requireNonNull(commands, "commands");
+        return executeAll(null, commands, state);
+    }
+
+    /**
+     * Runs the commands in order and then advances the turn once; the {@link CommandObserver} gets, with each
+     * command, the proposal at the same index (the one it was built from).
+     *
+     * @param proposals one proposal per command, or {@code null} if there are none to report
+     * @return one result per command, in the same order
+     * @throws IllegalArgumentException if there are proposals but not exactly one per command
+     */
+    public List<ActionResult> executeAll(List<ActionProposal> proposals, List<GameCommand> commands, GameState state) {
+        Objects.requireNonNull(commands, "commands");
         Objects.requireNonNull(state, "state");
+        if (proposals != null && proposals.size() != commands.size()) {
+            throw new IllegalArgumentException("Need one proposal per command: " + proposals.size()
+                    + " proposals for " + commands.size() + " commands");
+        }
         List<ActionResult> results = new ArrayList<>();
-        for (GameCommand command : commands) {
+        for (int i = 0; i < commands.size(); i++) {
+            GameCommand command = commands.get(i);
+            ActionProposal proposal = proposals == null ? null : proposals.get(i);
+            observer.commandStarted(proposal, command);
             ActionResult result;
             if (!state.allows(command.getType())) {
                 result = reject(command, notAllowed(state, command.getType()));
@@ -69,6 +96,7 @@ public class RulesEngine {
                 result.addEvent(new GameEvent(EventType.REJECTED, state.getTurn(),
                         "Rejected " + command.getType() + ": " + result.getMessage(), command.getType().name(), 0));
             }
+            observer.commandFinished(proposal, command, result);
             for (GameEvent event : result.getEvents()) {
                 eventBus.publish(event);
             }
