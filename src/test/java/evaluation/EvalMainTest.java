@@ -10,6 +10,8 @@ import llm.LlmResponse;
 import llm.ScriptedLLMClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import presentation.CliGameView;
 
 import java.io.ByteArrayInputStream;
@@ -229,6 +231,32 @@ class EvalMainTest {
         assertEquals(EvalMain.EXIT_FAILURE, offline("{\"id\":\"1\",\"input\":42}\n"));
         assertTrue(err().contains("input 1 has no text input"), err());
         assertEquals("", outBytes.toString(StandardCharsets.UTF_8));
+    }
+
+    /** A line that is JSON but not a request object ends the session after the answers already given. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "[\"look\"]                        | an input line is not a JSON object",
+        "\"look\"                          | an input line is not a JSON object",
+        "42                                | an input line is not a JSON object",
+        "{\"id\":5,\"input\":\"look\"}       | an input line has no string id",
+        "{\"id\":null,\"input\":\"look\"}    | an input line has no string id",
+        "{\"id\":\"2\",\"input\":null}       | input 2 has no text input",
+    })
+    void aRequestOfTheWrongShapeEndsTheSessionWithExitOne(String line, String reason) {
+        assertEquals(EvalMain.EXIT_FAILURE, offline(request("1", "look") + "\n" + line + "\n" + request("3", "look") + "\n"));
+
+        assertEquals(1, answers().size(), "only the answer before the bad line");
+        assertTrue(err().contains("Evaluation failed: " + reason), err());
+    }
+
+    @Test
+    void blankLinesBetweenRequestsGetNoAnswerAndOtlpThatIsNoObjectIsIgnored() {
+        String otlpText = "{\"id\":\"2\",\"input\":\"look\",\"otlp\":\"http://example.invalid\"}";
+
+        assertEquals(EvalMain.EXIT_OK, offline(request("1", "look") + "\n\n   \n" + otlpText + "\n"));
+
+        assertEquals(List.of("1", "2"), answers().stream().map(answer -> answer.get("id").getAsString()).toList());
     }
 
     @Test

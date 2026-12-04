@@ -133,4 +133,17 @@ class EnvConfigTest {
         assertThrows(NullPointerException.class, () -> EnvConfig.load(null, Map.of()));
         assertThrows(NullPointerException.class, () -> new EnvConfig(Map.of(), Map.of()).get(null));
     }
+
+    /** A file that is not UTF-8 cannot be read; as documented, it counts as missing and the environment still works. */
+    @Test
+    void anUnreadableFileCountsAsMissingAndTheEnvironmentStillApplies(@TempDir Path dir) throws IOException {
+        Path dotEnv = dir.resolve(".env");
+        byte[] latin1 = "LLM_PROVIDER=groq\nLLM_DEBUG=caf\u00e9\n".getBytes(StandardCharsets.ISO_8859_1);
+        Files.write(dotEnv, latin1);
+
+        EnvConfig config = EnvConfig.load(dotEnv, Map.of("GROQ_API_KEY", "test-key"));
+
+        assertEquals(Optional.empty(), config.get("LLM_PROVIDER"), "nothing from the unreadable file");
+        assertEquals(Optional.of("test-key"), config.get("GROQ_API_KEY"));
+    }
 }

@@ -78,6 +78,28 @@
                 <version>3.2.5</version>
             </plugin>
             <plugin>
+                <!-- Stage 3: coverage report only (no thresholds). ./mvnw verify writes target/site/jacoco/index.html
+                     and jacoco.csv; prepare-agent sets the argLine that surefire passes to the test JVM. -->
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.13</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <!-- ./mvnw -q compile exec:java starts the CLI game -->
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>

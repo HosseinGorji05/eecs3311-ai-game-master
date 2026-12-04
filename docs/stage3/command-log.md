@@ -60,3 +60,21 @@ Files were changed as approved; nothing was committed. `$HARNESS` is `$SCRATCH/h
 | 36 | `docker run --rm -e PREFLIGHT_INPUTS -e DEEPSEEK_API_KEY -e LLM_PROVIDER --mount ...results... java-agent-eval:course python preflight.py` (six project inputs, real DeepSeek model `deepseek-flash`) | `Preflight: execution PASS; 6 Inputs in one Java session`, docker exit 0, 10 s wall. Run `run_15d42108a0fd4a3f8840b827169efe57`. Trace reasons `[]` on every step. |
 | 37 | `$SCRATCH/kuma-venv/bin/python -I $HARNESS/analyze_steps.py results/.kuma/runs/run_15d42108... '<inputs>'` | Per step: outputs, root-span times 0.84-2.18 s, no budget or fallback notice; traces `complete`; 10 model spans (all input/output present), 6 tool spans (all arguments/result present). |
 | 38 | Python scan of `results/` and the console log for the key (read from the environment, only a count printed) | 0 files contain the key; `sensitive_detected` false on all six steps. |
+
+## 2026-12-04 - Task 3 (deterministic tests, JaCoCo)
+
+Nothing was committed. Scratch programs lived in `$SCRATCH/dump` (outside the repository) and used only `target/classes`.
+
+| # | Command | Outcome |
+|---|---------|---------|
+| 39 | `find src -name '*.java'`; `grep 'void '` over the existing test classes; `cat pom.xml`, this log | 121 main source files and 109 test files listed; existing tests mapped per class. |
+| 40 | Added `jacoco-maven-plugin` 0.8.13 (prepare-agent, report at verify; no thresholds) to `pom.xml` | Already in `~/.m2`; supports Java 23. |
+| 41 | `env -u LLM_LIVE_TEST ./mvnw -B verify` (before any new test) | 1194 tests, 0 failures, 0 errors, 2 skipped. Baseline: engine 1791/1823 lines (98.2 %), 766/835 branches (91.7 %); project 6052/6335 (95.5 %), 2810/3244 (86.6 %). |
+| 42 | `python3` over `target/site/jacoco/jacoco.csv` and `jacoco.xml` (missed lines with their source) | Uncovered lines listed per deterministic class, then sorted into real gaps and unreachable guards. |
+| 43 | `java -cp target/classes:<gson> $SCRATCH/dump/Dump.java` | A sample save printed to `$SCRATCH` to find the real field names. |
+| 44 | `./mvnw -q -B test -Djacoco.skip=true -Dtest=...` for each new test class | `CommandArgumentsTest` 17, `NestedWeightLimitTest` 4 passed. `DamagedSaveTest` failed once: a save without an item weight was refused with a Java NPE text as the reason. |
+| 45 | `java ... $SCRATCH/dump/Msgs.java` (20 damaged saves, reasons printed) | All refused and the game unchanged; Java internals in the reason for `weight`, `equipped` and enum fields. |
+| 46 | Edited `StateJson.java` (`decimal` and `constant` helpers, `integer` for `equipped`); same scratch run | Reasons now "missing weight", "unknown class BARD", and so on. `DamagedSaveTest` 41 passed, other save tests still pass. |
+| 47 | `./mvnw -q -B dependency:build-classpath`; `java ... $SCRATCH/dump/Eval.java` | Checked a scripted eval session; the unlock turn does contain the Tool Shed text (an earlier failure was my assertion, not the game). |
+| 48 | `./mvnw -q -B test -Djacoco.skip=true -Dtest=EvalScriptedModelSessionTest,EvalMainTest,EnvConfigTest,DialogueCommandsTest,SaveManagerReadFailureTest` | All passed. |
+| 49 | `env -u LLM_LIVE_TEST ./mvnw -B verify` | 1268 tests, 0 failures, 0 errors, 2 skipped (live tests). Engine 1808/1824 lines (99.1 %), 808/843 branches (95.8 %); project 6074/6340 (95.8 %), 2857/3252 (87.9 %). |

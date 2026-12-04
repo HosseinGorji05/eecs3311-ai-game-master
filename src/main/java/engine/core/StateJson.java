@@ -295,7 +295,7 @@ final class StateJson {
         int hp = integer(json, "hp");
         check(hp >= 1 && hp <= maxHp, "the player's HP must be between 1 and " + maxHp);
         List<Item> carried = list(json, "inventory", StateJson::readItem);
-        Player player = new Player(text(json, "name"), CharacterClass.valueOf(text(json, "class")), stats, maxHp, carried);
+        Player player = new Player(text(json, "name"), constant(json, "class", CharacterClass.class), stats, maxHp, carried);
         player.takeDamage(maxHp - hp);
         player.addReward(new Reward(integer(json, "gold"), integer(json, "xp"), null));
         String backstory = optionalText(json, "backstory");
@@ -304,7 +304,7 @@ final class StateJson {
         }
         JsonElement equipped = json.get("equipped");
         if (equipped != null && !equipped.isJsonNull()) {
-            int index = equipped.getAsInt();
+            int index = integer(json, "equipped");
             check(index >= 0 && index < carried.size() && carried.get(index) instanceof Weapon,
                     "the equipped weapon is not carried");
             player.equip((Weapon) carried.get(index));
@@ -315,7 +315,7 @@ final class StateJson {
     private static Item readItem(JsonElement element) {
         JsonObject json = element.getAsJsonObject();
         String name = text(json, "name");
-        double weight = json.get("weight").getAsDouble();
+        double weight = decimal(json, "weight");
         String owner = optionalText(json, "owner");
         String kind = text(json, "kind");
         switch (kind) {
@@ -365,7 +365,7 @@ final class StateJson {
                 Location destination = locations.get(text(exitJson, "to"));
                 check(destination != null, "an exit leads to an unknown location");
                 String key = optionalText(exitJson, "key");
-                Exit exit = new Exit(text(exitJson, "id"), Direction.valueOf(text(exitJson, "direction")), destination, key);
+                Exit exit = new Exit(text(exitJson, "id"), constant(exitJson, "direction", Direction.class), destination, key);
                 if (!bool(exitJson, "locked")) {
                     check(exit.unlock(key == null ? null : new KeyItem(key, 0)), "an exit is open without its key");
                 } else {
@@ -400,7 +400,7 @@ final class StateJson {
         JsonObject json = element.getAsJsonObject();
         List<Objective> objectives = list(json, "objectives", objectiveElement -> {
             JsonObject objectiveJson = objectiveElement.getAsJsonObject();
-            Objective objective = new Objective(ObjectiveType.valueOf(text(objectiveJson, "type")),
+            Objective objective = new Objective(constant(objectiveJson, "type", ObjectiveType.class),
                     text(objectiveJson, "target"), integer(objectiveJson, "required"));
             int progress = integer(objectiveJson, "progress");
             check(progress >= 0 && progress <= objective.getRequired(), "an objective's progress is out of range");
@@ -413,7 +413,7 @@ final class StateJson {
         Quest quest = new Quest(text(json, "id"), text(json, "title"), text(json, "description"),
                 optionalText(json, "giver"), bool(json, "main"), objectives,
                 new Reward(integer(rewardJson, "gold"), integer(rewardJson, "xp"), optionalText(rewardJson, "item")));
-        switch (QuestStatus.valueOf(text(json, "status"))) {
+        switch (constant(json, "status", QuestStatus.class)) {
             case COMPLETED -> quest.complete();
             case FAILED -> quest.fail();
             case ACTIVE -> { }
@@ -423,10 +423,9 @@ final class StateJson {
 
     private static GameEvent readEvent(JsonElement element) {
         JsonObject json = element.getAsJsonObject();
-        String verb = optionalText(json, "verb");
-        return new GameEvent(EventType.valueOf(text(json, "type")), integer(json, "turn"), text(json, "description"),
-                optionalText(json, "subject"), integer(json, "delta"), verb == null ? null : EventVerb.valueOf(verb),
-                Instant.parse(text(json, "timestamp")));
+        EventVerb verb = optionalText(json, "verb") == null ? null : constant(json, "verb", EventVerb.class);
+        return new GameEvent(constant(json, "type", EventType.class), integer(json, "turn"), text(json, "description"),
+                optionalText(json, "subject"), integer(json, "delta"), verb, Instant.parse(text(json, "timestamp")));
     }
 
     private static void check(boolean condition, String problem) {
@@ -458,6 +457,23 @@ final class StateJson {
         double number = value.getAsDouble();
         check(number == Math.rint(number) && Math.abs(number) <= Integer.MAX_VALUE, name + " is not a whole number");
         return value.getAsInt();
+    }
+
+    private static double decimal(JsonObject json, String name) {
+        JsonElement value = field(json, name);
+        check(value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber(), name + " is not a number");
+        return value.getAsDouble();
+    }
+
+    /** The enum constant named by a text field, e.g. {@code "class": "MAGE"}; an unknown name is damage. */
+    private static <E extends Enum<E>> E constant(JsonObject json, String name, Class<E> type) {
+        String value = text(json, name);
+        for (E constant : type.getEnumConstants()) {
+            if (constant.name().equals(value)) {
+                return constant;
+            }
+        }
+        throw new IllegalArgumentException("unknown " + name + " " + value);
     }
 
     private static boolean bool(JsonObject json, String name) {

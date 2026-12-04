@@ -78,6 +78,16 @@ class DialogueCommandsTest {
     }
 
     @Test
+    void leavingAFightIsNotLeavingAConversation() {
+        CommandTestGame game = new CommandTestGame(CharacterClass.WARRIOR, "tavern");
+        game.state.currentLocation().addEnemy(new Enemy("rat", 2, 1, 5));
+        game.fight("rat");
+
+        game.assertRejectedWithoutChange(new LeaveCommand(),
+                "You are in the fight with the rat, not in a conversation. Attack it, or flee.");
+    }
+
+    @Test
     void leavingEndsTheConversation() {
         CommandTestGame game = talkingToMarta();
 
