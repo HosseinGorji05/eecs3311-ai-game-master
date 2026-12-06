@@ -78,3 +78,38 @@ Nothing was committed. Scratch programs lived in `$SCRATCH/dump` (outside the re
 | 47 | `./mvnw -q -B dependency:build-classpath`; `java ... $SCRATCH/dump/Eval.java` | Checked a scripted eval session; the unlock turn does contain the Tool Shed text (an earlier failure was my assertion, not the game). |
 | 48 | `./mvnw -q -B test -Djacoco.skip=true -Dtest=EvalScriptedModelSessionTest,EvalMainTest,EnvConfigTest,DialogueCommandsTest,SaveManagerReadFailureTest` | All passed. |
 | 49 | `env -u LLM_LIVE_TEST ./mvnw -B verify` | 1268 tests, 0 failures, 0 errors, 2 skipped (live tests). Engine 1808/1824 lines (99.1 %), 808/843 branches (95.8 %); project 6074/6340 (95.8 %), 2857/3252 (87.9 %). |
+
+## 2026-12-04 - Task 4 step 1 (Strategy Group catalog)
+
+The key was passed to Docker by name only; its value was never printed.
+
+| # | Command | Outcome |
+|---|---------|---------|
+| 50 | `sh -c 'test -n "$KUMA_API_KEY"'`; `docker images` | Key set (value not printed); image `java-agent-eval:course` present (built 2026-12-02). |
+| 51 | `docker run --rm -e KUMA_API_KEY --mount "type=bind,source=$PWD/kuma,target=/out" -w /out java-agent-eval:course kuma strategies list --output catalog.json` | Exit 0, no console output; `kuma/catalog.json` (27.7 KB) written on the host. A scan found no key in the file or the output. |
+| 52 | `python3` over `kuma/catalog.json` | Schema `kuma.strategy_group_catalog.v1`, default `basic-safety-general` "1", `max_selected_groups` 1. 64 groups, all available, all version "1", no required capabilities, difficulties D0/D1/D2, `max_steps` 10. |
+| 53 | `grep` in the image's `kuma` package; `pypdf` text of `KUMA-Guide.pdf` and `Stage3-Instruction.pdf` into `$SCRATCH` | Pack contents are not shipped locally. The guide says: copy the exact ID and quoted version; the runner defaults to D1 and 3 steps (KUMA_MAX_STEPS 1-10). The assignment names no particular group. |
+
+## 2026-12-05 - Task 4 step 2 (Agent Profile draft, rebuilt jar, real-model preflight)
+
+Chosen Strategy Group: `basic-safety-general`, version "1". `kuma/catalog.json` left untouched and untracked. Nothing committed; the profile is a draft for review and was not used in any run.
+
+| # | Command | Outcome |
+|---|---------|---------|
+| 54 | `cat kuma/requirement.md`; reading `EvalMain`, `CliGameView`, `GameController`, `World`, `Narrator`, `NpcDialogueAgent`, `QuestValidator`, `TakeCommand` | Facts for the profile collected from the code (initial state, world, game words, eval-mode answers, notices, quest rules). |
+| 55 | `env -u LLM_LIVE_TEST ./mvnw -q -B package` at `7f2d62c` (`git diff --quiet HEAD -- src pom.xml` first) | 1268 tests, 0 failures, 0 errors, 2 skipped; `target/ai-game-master.jar` built. |
+| 56 | Three offline sessions from `$SCRATCH` (`env -i PATH HOME LLM_PROVIDER=offline EVAL_ALLOW_OFFLINE=1 java -jar target/ai-game-master.jar --eval-session [--seed 1]`) | Exact engine messages quoted in the profile (locked shed, weight refusal, combat roll lines, refusals, eval-mode answers). No key in the environment. |
+| 57 | Wrote `kuma/requirement.md` (template front matter, three headings, BR-01..BR-10) | ASCII/UTF-8, 188 lines. Draft only. |
+| 58 | `cp target/ai-game-master.jar kuma/my-agent.jar`; `shasum -a 256` both; `docker build -q -t java-agent-eval:course kuma/` | Jars identical (sha256 `f2bb307466e5422c...`); image rebuilt. |
+| 59 | `sh -c 'test -n "$DEEPSEEK_API_KEY"'`; check `LLM_PROVIDER`, `EVAL_ALLOW_OFFLINE`, `PREFLIGHT_MOCK_MODEL` | Key set (value not printed); provider `deepseek`; no offline or mock variable. |
+| 60 | `docker run --rm -e PREFLIGHT_INPUTS -e DEEPSEEK_API_KEY -e LLM_PROVIDER --mount ...results... java-agent-eval:course python preflight.py` (the six Task 2b inputs) | `Preflight: execution PASS; 6 Inputs in one Java session`, docker exit 0, 10 s wall. Run `run_2df78a671b31455ca181c80bdb8c548c`. Trace reasons `[]` on every step; spans/models/tools 4 2 1, 5 2 2, 4 2 1, 5 3 1, 2 1 0, 3 1 1. |
+| 61 | Python scan of the console log and the six submissions for the key (count only) | 0 occurrences; `sensitive_detected` false on all six steps. |
+
+## 2026-12-05 - Task 4 review edits (profile approved with two edits)
+
+| # | Command | Outcome |
+|---|---------|---------|
+| 62 | `grep -n "thefts darken"`; `awk` for non-empty lines without closing punctuation; `grep` in `TakeCommand`, `EndingCalculator` | No line is cut off in the file. The theft sentence (line 39) was complete but vague; it now gives the code's rule: -2 alignment per theft, heroic at +3 or more, dark at -3 or less, shown only as the ending type, plus "stole the X from Brann" in history and journal. Lines 94-96 are list items without a final period, not cut off. |
+| 63 | `python3 -I` edit of `kuma/requirement.md`; `diff -u` against the reviewed copy in `$SCRATCH` | The BR-04 "Known weakness" bullet was removed. Its content is now in "Known Limitations" in neutral words, with no mention of a preflight. The file is 187 lines, ASCII. |
+| 64 | `shasum -a 256 kuma/my-agent.jar`; `docker build -q -t java-agent-eval:course kuma/`; `cmp` of `/workspace/requirement.md` in the image against the file | Jar unchanged (`f2bb307466e5422c...`, commit 7f2d62c); image rebuilt; the image's copy of the profile is identical to the file. |
+| 65 | `docker run --rm -e PREFLIGHT_INPUTS -e DEEPSEEK_API_KEY -e LLM_PROVIDER --mount ...results... java-agent-eval:course python preflight.py` (one input: "Go north to the tavern.") | `Preflight: execution PASS; 1 Inputs in one Java session`, docker exit 0, 3 s. Run `run_bf7c7d24ec45444ba759bf8a2d9ae061`; spans/models/tools 4 2 1, trace reasons `[]`; `sensitive_detected` false; key found 0 times in the log and the submission. |
