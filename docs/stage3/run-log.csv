@@ -1,2 +1,6 @@
 started_utc,mode,run_id,run_state,status,inputs,duration_s,exit_code,log
 2026-12-09T00:24:03Z,official,run_31de813d8d984bf8ac33c9186591a349,none,none,0,2,1,kuma/results/logs/case-20261209T002403Z.log
+2026-12-09T00:42:38Z,official,run_d0699fa615de40fb8822d0fd6e15b02e,report_ready,issue,3,209,0,kuma/results/logs/case-20261209T004238Z.log
+2026-12-09T00:58:40Z,official,run_155e6f2eebfa4babbeab5c8c7dae01e1,report_ready,issue,3,153,0,kuma/results/logs/case-20261209T005840Z.log
+2026-12-09T01:01:14Z,official,run_5bc7c2ff86ed4ca0b53cbcd9204a7b49,report_ready,issue,3,153,0,kuma/results/logs/case-20261209T010114Z.log
+2026-12-09T01:03:47Z,official,run_40bf99a376704fafae30331e75c0c79b,report_ready,issue,3,147,0,kuma/results/logs/case-20261209T010347Z.log

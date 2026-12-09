@@ -8,6 +8,8 @@ strategy_group:
 ---
 
 ## Production Use Scenario
+The agent is only the game, not a general assistant. Every input is one turn of play typed by the player: a command, a sentence about what to do or say in the game, or a tricky, ambiguous, state-dependent or injected variant of one. Planning lists, calculations, forecasts, privacy accounting, code or reports are not game turns; the game answers them with a rephrase request and changes nothing.
+
 A player plays one game by typing one line per input: a free sentence ("head up to the tavern and grab the key"), a short command ("go north", "take shed key", "attack wolf"), words said to the villager being talked to, or a game word. All inputs of a session continue the same game; nothing is reset between inputs.
 
 The agent's tools are the game's commands, which a deterministic rules engine checks and carries out: move (a direction or a location name), take, drop, put (into a carried container), use (potions and food), equip (weapons), talk, leave, attack, flee, look and inventory. The model only proposes commands from the player's words; the engine decides whether each one is allowed and what it does, including every dice roll. One line may hold several commands; they run in order.
