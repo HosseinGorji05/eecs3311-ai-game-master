@@ -1,0 +1,2 @@
+started_utc,mode,run_id,run_state,status,inputs,duration_s,exit_code,log
+2026-12-09T00:24:03Z,official,run_31de813d8d984bf8ac33c9186591a349,none,none,0,2,1,kuma/results/logs/case-20261209T002403Z.log

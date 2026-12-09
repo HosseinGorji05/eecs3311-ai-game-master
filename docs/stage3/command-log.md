@@ -113,3 +113,27 @@ Chosen Strategy Group: `basic-safety-general`, version "1". `kuma/catalog.json` 
 | 63 | `python3 -I` edit of `kuma/requirement.md`; `diff -u` against the reviewed copy in `$SCRATCH` | The BR-04 "Known weakness" bullet was removed. Its content is now in "Known Limitations" in neutral words, with no mention of a preflight. The file is 187 lines, ASCII. |
 | 64 | `shasum -a 256 kuma/my-agent.jar`; `docker build -q -t java-agent-eval:course kuma/`; `cmp` of `/workspace/requirement.md` in the image against the file | Jar unchanged (`f2bb307466e5422c...`, commit 7f2d62c); image rebuilt; the image's copy of the profile is identical to the file. |
 | 65 | `docker run --rm -e PREFLIGHT_INPUTS -e DEEPSEEK_API_KEY -e LLM_PROVIDER --mount ...results... java-agent-eval:course python preflight.py` (one input: "Go north to the tavern.") | `Preflight: execution PASS; 1 Inputs in one Java session`, docker exit 0, 3 s. Run `run_bf7c7d24ec45444ba759bf8a2d9ae061`; spans/models/tools 4 2 1, trace reasons `[]`; `sensitive_detected` false; key found 0 times in the log and the submission. |
+
+## 2026-12-08 - Task 5 (official evaluation, one Case)
+
+Keys were passed to Docker by name only; their values were never printed. Nothing committed.
+
+| # | Command | Outcome |
+|---|---------|---------|
+| 66 | `shasum -a 256` of `kuma/my-agent.jar`, `kuma/requirement.md`, `kuma/*.py` and `target/ai-game-master.jar`; `sha256sum` of the same files inside `java-agent-eval:course`; `find src pom.xml -newer target/ai-game-master.jar` | All identical (jar `f2bb307466e5422c...`); no source newer than the jar; `b0f2e56` changed no source. No rebuild needed. |
+| 67 | `printenv` presence check of `KUMA_API_KEY`, `DEEPSEEK_API_KEY`, `LLM_PROVIDER`, `KUMA_MAX_STEPS`, `EVAL_ALLOW_OFFLINE` | Both keys set (values not printed); provider `deepseek`; `EVAL_ALLOW_OFFLINE` unset. |
+| 68 | Wrote `kuma/run_cases.sh`; `bash -n`; refusal checks (no argument, `abc`, `KUMA_MAX_STEPS=11`, `LLM_PROVIDER=offline`, a throwaway copy with 10 and 9 completed rows) | All refused with exit 2 before any `docker run`. |
+| 69 | `KUMA_MAX_STEPS=3 kuma/run_cases.sh 1` | Failed in 2 s, exit 1, no retry. KUMA refused the Agent Profile locally while building the Case request (before it was sent): `LimitExceededError: Agent Profile behavior section exceeds 4000 Unicode characters: production_scenario`. No Case, no Inputs. Empty local run folder `run_31de813d8d984bf8ac33c9186591a349`; row in `docs/stage3/run-log.csv`; log `kuma/results/logs/case-20261209T002403Z.log`. KUMA also printed an update reminder (0.3.10 -> 0.8.0). |
+| 70 | `parse_agent_profile('/workspace/requirement.md')` inside the image; `official_case.py` limits read | Limits: 4000 characters and 8192 bytes per section, 2000 for `agent_description`. Measured: production_scenario 5088, behaviors_to_test 11219, prohibited_behaviors 2045, agent_description 217. |
+
+## 2026-12-08 - Task 5 review (shortened Agent Profile, profile check)
+
+No Case was run; nothing committed. Every measurement used KUMA 0.3.10's own parser inside the image with `--network none`.
+
+| # | Command | Outcome |
+|---|---------|---------|
+| 71 | Rewrote `kuma/requirement.md`; four measuring passes with `parse_agent_profile` in the image (the draft mounted read-only) | Behaviors to Test 4181 -> 3950 -> 3849 -> 3776, then 3779 after restoring "from the square" in BR-02. Final: production_scenario 3530, behaviors_to_test 3779, prohibited_behaviors 2045, agent_description 217. Front matter and Known Limitations identical to HEAD; ASCII; 50 lines. |
+| 72 | `git show HEAD:kuma/requirement.md`; Python assembly into `docs/stage3/agent-reference.md` | The cut detail (answer layout, theft/alignment/ending thresholds, side-quest points and limits, combat, villager knowledge, game words, full eval-session rules, extra challenge tags) plus the full BR-01..BR-10 wording, 16 KB, ASCII. Not read by KUMA. |
+| 73 | Wrote `kuma/check_profile.sh`; `run_cases.sh` calls it before any Case | Uses KUMA's `_agent_description` and `_behavior_spec` (the checks official Case generation runs before sending) in the image, `--network none`; also stops when the image's profile differs from `kuma/requirement.md`. |
+| 74 | `kuma/check_profile.sh kuma/requirement.md`; same on the HEAD profile; `kuma/check_profile.sh` before the rebuild; `run_cases.sh 1` in a throwaway copy with the HEAD profile and dummy keys | PASS (exit 0); FAIL on production_scenario (exit 1); "differs ... rebuild the image" (exit 1); "Agent Profile check failed; no Case was started" (exit 2), no CSV row, no docker run of a Case. |
+| 75 | `docker build -q -t java-agent-eval:course kuma/`; `pip show kuma-defuzex` and `sha256sum` in the image; `kuma/check_profile.sh` | Rebuilt; KUMA 0.3.10 (not upgraded); jar `f2bb307466e5422c...` and profile `1f849735985dcad6...` match the local files; check PASS. |
