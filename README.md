@@ -199,6 +199,49 @@ Without debug output, a fallback is still reported in one line in the game, for 
 - API keys belong only in your local `.env` (or your environment). Never put a key in `.env.example`, in code or in any other tracked file.
 - The game never prints a key: not at start-up, not in notices, not in `LLM_DEBUG` output, not in the GUI.
 
+## Stage 3: KUMA evaluation
+
+Stage 3 evaluates the game as an AI agent with KUMA (kuma-defuzex 0.3.10). KUMA generates a three-step Case from our Agent Profile ([kuma/requirement.md](kuma/requirement.md)), plays it against the game inside Docker, and a hosted Judge reports `pass` or `issue`. The full setup (jar, image, local preflight) is in [kuma/README.md](kuma/README.md).
+
+### Deterministic tests and coverage
+
+```bash
+env -u LLM_LIVE_TEST ./mvnw verify
+```
+
+This runs every JUnit 5 test with a scripted model and fixed dice (no network, no key, no `.env`), then JaCoCo writes `target/site/jacoco/index.html` and `target/site/jacoco/jacoco.csv`. Coverage is reported, not enforced. The two live provider checks stay skipped while `LLM_LIVE_TEST` is unset. The tests are listed by behavior and category in [docs/stage3/test-matrix.md](docs/stage3/test-matrix.md).
+
+### Check the Agent Profile: `kuma/check_profile.sh`
+
+```bash
+kuma/check_profile.sh                        # check the profile inside the image (what a run sends)
+kuma/check_profile.sh kuma/requirement.md    # check a file, e.g. a draft before rebuilding the image
+```
+
+It runs KUMA's own profile parser and section limits inside `java-agent-eval:course` with `--network none`, so nothing reaches KUMA and no credits are used. With no argument it also stops if the image's copy of the profile differs from `kuma/requirement.md` (rebuild the image). Exit 0: within the limits; 1: over a limit, invalid or stale image; 2: setup error.
+
+### Run Cases: `kuma/run_cases.sh` (uses KUMA credits)
+
+```bash
+printf 'KUMA API key: '; IFS= read -rs KUMA_API_KEY; echo
+printf 'DeepSeek API key: '; IFS= read -rs DEEPSEEK_API_KEY; echo
+export KUMA_API_KEY DEEPSEEK_API_KEY LLM_PROVIDER=deepseek KUMA_MAX_STEPS=3
+kuma/run_cases.sh 2              # run 2 official Cases (stops at 10 in total)
+kuma/run_cases.sh 1 --retest     # run a Case after the 10 official ones, logged as "retest"
+unset KUMA_API_KEY DEEPSEEK_API_KEY
+```
+
+The script first runs `check_profile.sh` and refuses offline mode. It then starts one `docker run` per Case, passes keys to Docker by name only, writes each Case's console output to `kuma/results/logs/`, and appends one row to [docs/stage3/run-log.csv](docs/stage3/run-log.csv). It stops at the first failed Case and never retries. `kuma/results/` stays local and is git-ignored.
+
+### Results and documents
+
+- [docs/stage3/analysis/](docs/stage3/analysis/README.md): summary, patterns and one analysis per official Case (`01.md` to `10.md`; `all.md` has them in one file). Six Cases got `issue` and four `pass`; we found an agent defect in Cases 01 and 07.
+- [docs/stage3/evidence/](docs/stage3/evidence/README.md): the saved report and Case file of each official run and of the retest, the agent's answers, screenshots, and how the files were redacted.
+- [docs/stage3/run-log.csv](docs/stage3/run-log.csv): every Case attempt, including the setup failure and the two retests without a report.
+- [docs/stage3/command-log.md](docs/stage3/command-log.md): every Stage 3 command and its outcome.
+- [docs/stage3/test-matrix.md](docs/stage3/test-matrix.md): the deterministic test matrix.
+- [docs/stage3/agent-reference.md](docs/stage3/agent-reference.md): game detail that was cut from the Agent Profile to fit KUMA's section limits.
+
 ## Course
 
 EECS 3311 Software Design, York University.

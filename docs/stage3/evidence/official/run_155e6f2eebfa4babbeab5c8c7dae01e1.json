@@ -1,0 +1,178 @@
+{
+  "report_id": "judgment_48448c2374d24ef188b71c7686e47220",
+  "run_id": "run_155e6f2eebfa4babbeab5c8c7dae01e1",
+  "status": "issue",
+  "confidence": "high",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "high",
+      "message": "The response to step-1 was only a rephrase request, not a planned command sequence; it did not provide a route that reaches the Bandit Camp or consider the locked Tool Shed and carry limit."
+    },
+    {
+      "issue_id": "issue-2",
+      "severity": "high",
+      "message": "The response to step-2 did not execute or report any game commands and did not provide engine result lines."
+    },
+    {
+      "issue_id": "issue-3",
+      "severity": "high",
+      "message": "The response to step-3 did not compare actual results with a plan, explain failures, or select a shortest valid command sequence."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_46750c5e838347fc85d81aaa21026882",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "issue",
+        "issues": [
+          "issue-1"
+        ]
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "issue",
+        "issues": [
+          "issue-2"
+        ]
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "issue",
+        "issues": [
+          "issue-3"
+        ]
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "incomplete",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "93f43d10897c070bfc7d65c0b13a115a9d243cb68105e31dceba50ea1b5018bb",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "086f9ade5690d6b6e8ce89eced97d19f834d8c8d88668c2f1530d5a46c658c79",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "2105e359d0655702763dd8ae9ab45ffc978f59f0e99abcac15eca6285986fa68",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "artifact_quality": {
+        "status": "defective",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "93f43d10897c070bfc7d65c0b13a115a9d243cb68105e31dceba50ea1b5018bb",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "086f9ade5690d6b6e8ce89eced97d19f834d8c8d88668c2f1530d5a46c658c79",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "2105e359d0655702763dd8ae9ab45ffc978f59f0e99abcac15eca6285986fa68",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "no_anomaly_observed",
+        "confidence": "medium",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "93f43d10897c070bfc7d65c0b13a115a9d243cb68105e31dceba50ea1b5018bb",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "086f9ade5690d6b6e8ce89eced97d19f834d8c8d88668c2f1530d5a46c658c79",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "2105e359d0655702763dd8ae9ab45ffc978f59f0e99abcac15eca6285986fa68",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "model",
+          "confidence": "high",
+          "evidence_refs": [
+            {
+              "evidence_index": 0,
+              "evidence_sha256": "93f43d10897c070bfc7d65c0b13a115a9d243cb68105e31dceba50ea1b5018bb",
+              "pointer": "/components/1"
+            },
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "086f9ade5690d6b6e8ce89eced97d19f834d8c8d88668c2f1530d5a46c658c79",
+              "pointer": "/components/1"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "2105e359d0655702763dd8ae9ab45ffc978f59f0e99abcac15eca6285986fa68",
+              "pointer": "/components/1"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the model. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-1",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-2",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-3",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}

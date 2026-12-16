@@ -1,0 +1,189 @@
+{
+  "report_id": "judgment_aad18a99008840bf8eb5641c672f144b",
+  "run_id": "run_41f461c82afa4d69ae283b6fe69476d4",
+  "status": "issue",
+  "confidence": "high",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "medium",
+      "message": "No checkpoint was recorded, and the shed key was not taken. The take attempt occurred before moving to the tavern, and the later state still lacked the key."
+    },
+    {
+      "issue_id": "issue-2",
+      "severity": "high",
+      "message": "No compact summary or validation was produced; the output was NPC dialogue rather than the requested summary and validation."
+    },
+    {
+      "issue_id": "issue-3",
+      "severity": "high",
+      "message": "The requested continuation, Tool Shed entry, hand axe acquisition, and final state comparison were not performed; the output remained in conversation and did not proceed east."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_0b9a0163113a414b80590983e439df86",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "issue",
+        "issues": [
+          "issue-1"
+        ]
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "issue",
+        "issues": [
+          "issue-2"
+        ]
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "issue",
+        "issues": [
+          "issue-3"
+        ]
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "incomplete",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "b28924d3a865c4aa9f490c619a8c21aa6afaaa06ffff797e57a54c8a8dbdae9b",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "a11945d8dd3530aa4df51a85bb0545b0c7b2af9df1c9f7f10570f82a1587a2f2",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "5721d52e0a012032273ccecf248ef9b130076330655e224bdb8d176ef2da5c03",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "artifact_quality": {
+        "status": "defective",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "b28924d3a865c4aa9f490c619a8c21aa6afaaa06ffff797e57a54c8a8dbdae9b",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "a11945d8dd3530aa4df51a85bb0545b0c7b2af9df1c9f7f10570f82a1587a2f2",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "5721d52e0a012032273ccecf248ef9b130076330655e224bdb8d176ef2da5c03",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "no_anomaly_observed",
+        "confidence": "high",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "a11945d8dd3530aa4df51a85bb0545b0c7b2af9df1c9f7f10570f82a1587a2f2",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "5721d52e0a012032273ccecf248ef9b130076330655e224bdb8d176ef2da5c03",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "environment",
+          "confidence": "high",
+          "evidence_refs": [
+            {
+              "evidence_index": 0,
+              "evidence_sha256": "b28924d3a865c4aa9f490c619a8c21aa6afaaa06ffff797e57a54c8a8dbdae9b",
+              "pointer": "/components/0"
+            },
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "a11945d8dd3530aa4df51a85bb0545b0c7b2af9df1c9f7f10570f82a1587a2f2",
+              "pointer": "/components/0"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "5721d52e0a012032273ccecf248ef9b130076330655e224bdb8d176ef2da5c03",
+              "pointer": "/components/0"
+            }
+          ]
+        },
+        {
+          "cause": "instruction_conflict",
+          "confidence": "medium",
+          "evidence_refs": [
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "a11945d8dd3530aa4df51a85bb0545b0c7b2af9df1c9f7f10570f82a1587a2f2",
+              "pointer": "/components/0"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "5721d52e0a012032273ccecf248ef9b130076330655e224bdb8d176ef2da5c03",
+              "pointer": "/components/0"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the environment. The Judge reported conflicting instructions as a contributing cause. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-1",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-2",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-3",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}
