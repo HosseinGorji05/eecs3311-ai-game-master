@@ -44,8 +44,8 @@ import java.util.stream.Collectors;
  * ({@value #MIN_SENTENCES}-{@value #MAX_SENTENCES}, the last one finished); {@link Rule#NUMBERS} (every number
  * written in digits appears in the results, a number before "damage" is a damage the results deal and a
  * number before "HP" is an HP value the results show); {@link Rule#HIT_MISS} (no hit words when no attack hit, no miss
- * words when no attack missed); {@link Rule#DEFEAT} (a defeated enemy is not said to be alive or to escape;
- * an enemy still in the world that was not defeated this turn is not said to be defeated, killed or dead in
+ * words when no attack missed; to "strike up" a conversation is not a hit); {@link Rule#DEFEAT} (a defeated enemy
+ * is not said to be alive or to escape; an enemy still in the world that was not defeated this turn is not said to be defeated, killed or dead in
  * any tense, e.g. "the wolf had been killed" ({@link DefeatClaims}); without a defeat or a death nobody is
  * said to be killed, slain or dead); {@link Rule#UNSUPPORTED_EVENT}
  * (no unlocking or opened door unless the results unlock it, no taking unless an item was taken, no
@@ -76,7 +76,7 @@ public class Narrator extends LlmTask<List<ActionResult>, String> {
     private static final Pattern SAID_HP = Pattern.compile("(?i)\\b(\\d+)(?:\\s*/\\s*(\\d+))?\\s*(?:HP|hit points|health)\\b");
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
     private static final Pattern HIT_WORDS = Pattern.compile(
-            "(?i)\\b(hit|hits|struck|strikes?|wounds?|wounded|damage[sd]?|connects?|lands? a blow)\\b");
+            "(?i)\\b(hit|hits|(?:struck|strikes?)(?!\\s+up\\b)|wounds?|wounded|damage[sd]?|connects?|lands? a blow)\\b");
     private static final Pattern MISS_WORDS = Pattern.compile(
             "(?i)\\b(miss|misses|missed|dodges?|dodged|whiffs?|fails? to hit|glances? off)\\b");
     private static final Pattern DEATH_WORDS = Pattern.compile(

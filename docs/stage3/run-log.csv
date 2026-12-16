@@ -4,3 +4,9 @@ started_utc,mode,run_id,run_state,status,inputs,duration_s,exit_code,log
 2026-12-09T00:58:40Z,official,run_155e6f2eebfa4babbeab5c8c7dae01e1,report_ready,issue,3,153,0,kuma/results/logs/case-20261209T005840Z.log
 2026-12-09T01:01:14Z,official,run_5bc7c2ff86ed4ca0b53cbcd9204a7b49,report_ready,issue,3,153,0,kuma/results/logs/case-20261209T010114Z.log
 2026-12-09T01:03:47Z,official,run_40bf99a376704fafae30331e75c0c79b,report_ready,issue,3,147,0,kuma/results/logs/case-20261209T010347Z.log
+2026-12-09T01:24:49Z,official,run_4645bd6c0d65462b943ac596aebeac89,report_ready,pass,3,74,0,kuma/results/logs/case-20261209T012449Z.log
+2026-12-09T02:37:50Z,official,run_05b647c8cea9400db8dc696eae0729aa,report_ready,pass,3,99,0,kuma/results/logs/case-20261209T023750Z.log
+2026-12-09T02:39:29Z,official,run_cb537b8cdf724b28a6cc84e224a5ea91,report_ready,pass,3,121,0,kuma/results/logs/case-20261209T023929Z.log
+2026-12-09T02:41:30Z,official,run_bc6c701e7a014662bba56b2fd404b826,report_ready,pass,3,107,0,kuma/results/logs/case-20261209T024130Z.log
+2026-12-09T03:38:57Z,official,run_d88eff9511e647d0af1e7b65b4426423,report_ready,issue,3,134,0,kuma/results/logs/case-20261209T033857Z.log
+2026-12-09T03:41:11Z,official,run_997027977a1348bf872373a4783c1f79,report_ready,issue,3,132,0,kuma/results/logs/case-20261209T034111Z.log

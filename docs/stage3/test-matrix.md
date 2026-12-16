@@ -6,7 +6,8 @@ No test calls a real model, needs an API key or reads `.env`. The two `LiveProvi
 skipped unless `LLM_LIVE_TEST` is set.
 
 Categories: **N** normal behaviour, **B** boundary, **I** invalid input, **E** error handling,
-**Int** integration. Rows marked *(new)* were added in Stage 3 Task 3; all others existed before.
+**Int** integration. Rows marked *(new)* were added in Stage 3 Task 3, rows marked *(Case 01 fix)* after
+KUMA Case 01; all others existed before.
 
 ## Matrix
 
@@ -57,6 +58,8 @@ Categories: **N** normal behaviour, **B** boundary, **I** invalid input, **E** e
 | Evaluation protocol: blank lines (B) *(new)* | `EvalMainTest.blankLinesBetweenRequestsGetNoAnswerAndOtlpThatIsNoObjectIsIgnored` | Blank lines get no answer; an `otlp` value that is not an object does not stop the request. |
 | Evaluation time budget and traces (N, E) | `TimeBudgetLlmClientTest`, `EvalTraceSpansTest`, `EvalMainTest` | Budget per input, cut-off of a slow call with the fallback notice; one root span per input, model and tool spans with their content; export confirmed only when every export succeeded. |
 | Several inputs through the eval entry point with a scripted model (Int) *(new)* | `EvalScriptedModelSessionTest` | Six requests through `EvalMain.runSession` with `ScriptedLLMClient` (no fallback: every one of the ten scripted replies is used): the shed is refused without the key, the key is taken in the Tavern, and two inputs later the same key opens the shed; each answer ends with the model's narration and the journal remembers the visit. |
+| Narrator: "strike up a conversation" is not a hit (N) *(Case 01 fix)* | `NarratorTest.strikingUpAConversationIsNotAHit` | A talk turn with no attack ("You start talking to Marta, the tavern keeper.") accepts "strikes up a conversation" and "strike up a conversation"; before the fix `HIT_MISS` refused them and the template was shown (KUMA Case 01 step 3). |
+| Narrator: a strike without an attack (I) *(Case 01 fix)* | `NarratorTest.aStrikeWithoutAnAttackIsStillRefused` | With the same talk results, "Ari strikes the bandit ..." and "You struck the bandit hard ..." are still refused as `HIT_MISS`. |
 
 ## Gaps found and closed in Task 3
 
@@ -102,7 +105,7 @@ Still open (minor, not changed): a list *element* of the wrong JSON shape (e.g. 
 terse Gson reason such as "(JsonObject)". An inventory edited to weigh over 10 kg is refused with the
 Player constructor's wording "Starting kit does not fit in the inventory: ...".
 
-## Coverage (JaCoCo 0.8.13, `./mvnw verify`, 1268 tests)
+## Coverage (JaCoCo 0.8.13, `./mvnw verify`, 1270 tests)
 
 | Scope | Lines | Branches |
 |---|---|---|

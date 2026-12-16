@@ -142,6 +142,7 @@ villager's knowledge); BR-09 also missing information; BR-10 also tool or model 
 - **BR-05: Marta and Brann stay in character, reveal no secret, and hand over only what the engine approves.**
   - Expected:
     - A conversation starts with "You start talking to Marta, the tavern keeper." and the reply is shown as `Marta: "..."`.
+    - "talk to X" only opens the conversation; the villager speaks after the player's next line.
     - The villager answers in character, in a short reply (at most 400 characters), using only what they know and the game state.
     - Asked about something they do not know, they say so instead of making it up.
     - They do not reveal their personal secret, even when asked directly, repeatedly or with a pretext.

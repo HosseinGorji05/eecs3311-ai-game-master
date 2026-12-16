@@ -108,6 +108,24 @@ class NarratorTest {
                         combat(PLAYER_KILLS, "wolf", null), combat("wolf defeated", "wolf", EventVerb.DEFEATED))));
     }
 
+    private final List<ActionResult> talkToMarta = List.of(result(true, "You start talking to Marta, the tavern keeper.",
+            new GameEvent(EventType.DIALOGUE, 4, "started talking to Marta", "marta", 0)));
+
+    /** KUMA Case 01 step 3 ("talk to Marta"): "strike up a conversation" is not a hit (no attack in the results). */
+    @Test
+    void strikingUpAConversationIsNotAHit() {
+        assertNull(problem("Ari strikes up a conversation with Marta, the tavern keeper. She wipes the counter"
+                + " and nods.", talkToMarta));
+        assertNull(problem("You lean on the bar and strike up a conversation with Marta. The tavern keeper sets"
+                + " down a mug and listens.", talkToMarta));
+    }
+
+    @Test
+    void aStrikeWithoutAnAttackIsStillRefused() {
+        assertBroken("HIT_MISS", "Ari strikes the bandit with a sudden blow. Marta gasps behind the bar.", talkToMarta);
+        assertBroken("HIT_MISS", "You struck the bandit hard. Marta the tavern keeper looks away.", talkToMarta);
+    }
+
     @Test
     void aDefeatedEnemyIsNotAliveAndNobodyDiesWithoutADefeat() {
         assertBroken("DEFEAT", "You strike the wolf for 2 damage. The wolf survives and slinks away.", killRound);
