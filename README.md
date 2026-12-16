@@ -1,6 +1,15 @@
-# AI Game Master (EECS 3311, Stage 2)
+# AI Game Master (EECS 3311, Stages 1-3)
 
-This is the Stage 2 implementation of the EECS 3311 AI Game Master: a working GUI and CLI, 12 features, 10 design patterns, and a real LLM with offline fallbacks.
+The EECS 3311 AI Game Master, built in three stages. Stage 1 is the design. Stage 2 is the implementation: a working GUI and CLI, 12 features, 10 design patterns, and a real LLM with offline fallbacks. Stage 3 evaluates the game as an AI agent with KUMA: deterministic JUnit tests, 10 official KUMA Cases with my analyses, one fix and a retest.
+
+## Reports
+
+- [Stage 1 design report](docs/AI-Game-Master-Stage1-Design-Report.pdf)
+- [Stage 2 report](docs/stage2-report.pdf)
+- [Stage 3 report](docs/stage3-report.pdf)
+- [Stage 3: ten KUMA case analyses](docs/stage3/analysis/README.md)
+- [Stage 3: KUMA evidence](docs/stage3/evidence/README.md)
+- [Stage 3: KUMA evaluation](#stage-3-kuma-evaluation) (how to run the tests and the KUMA scripts, below)
 
 ## Demo videos
 
