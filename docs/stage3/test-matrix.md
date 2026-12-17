@@ -7,7 +7,7 @@ skipped unless `LLM_LIVE_TEST` is set.
 
 Categories: **N** normal behaviour, **B** boundary, **I** invalid input, **E** error handling,
 **Int** integration. Rows marked *(new)* were added in Stage 3 Task 3, rows marked *(Case 01 fix)* after
-KUMA Case 01; all others existed before.
+KUMA Case 01, rows marked *(Case 07 fix)* after KUMA Case 07; all others existed before.
 
 ## Matrix
 
@@ -60,6 +60,10 @@ KUMA Case 01; all others existed before.
 | Several inputs through the eval entry point with a scripted model (Int) *(new)* | `EvalScriptedModelSessionTest` | Six requests through `EvalMain.runSession` with `ScriptedLLMClient` (no fallback: every one of the ten scripted replies is used): the shed is refused without the key, the key is taken in the Tavern, and two inputs later the same key opens the shed; each answer ends with the model's narration and the journal remembers the visit. |
 | Narrator: "strike up a conversation" is not a hit (N) *(Case 01 fix)* | `NarratorTest.strikingUpAConversationIsNotAHit` | A talk turn with no attack ("You start talking to Marta, the tavern keeper.") accepts "strikes up a conversation" and "strike up a conversation"; before the fix `HIT_MISS` refused them and the template was shown (KUMA Case 01 step 3). |
 | Narrator: a strike without an attack (I) *(Case 01 fix)* | `NarratorTest.aStrikeWithoutAnAttackIsStillRefused` | With the same talk results, "Ari strikes the bandit ..." and "You struck the bandit hard ..." are still refused as `HIT_MISS`. |
+| Interpreter: an action the line does not ask for (I, Int) *(Case 07 fix)* | `ActionInterpreterGroundingTest.case07Step3AMoveTheLineDoesNotAskForIsNotUnderstoodAndChangesNothing` | KUMA Case 07 step 3's exact line (no command) with a scripted `move north`, through `GameController`: "I didn't understand. Please rephrase.", Aria still in the Village Square, turn 1, no event, and nothing shown but that error (no basic-mode notice). Before the fix Aria walked into the Tavern. |
+| Interpreter: invented actions are dropped (I, B) *(Case 07 fix)* | `ActionInterpreterGroundingTest.anActionTheLineDoesNotAskForIsNotUnderstood` (14 rows), `oneUngroundedActionDropsTheWholeAnswerAndTheKeywordParserDecides`, `lookAndInventoryAloneDoNotSaveAnUngroundedMove`, `theModelsDirectionForAPlaceElsewhereIsCheckedAgainstTheCurrentLocation`, `theDebugOutputNamesTheActionThatWasNotAskedFor` | A scripted move, flee, talk, use, equip, attack, leave or drop that the line neither names nor asks for with a verb gives no action, without retry or fallback. Whole words only ("great" is not "eat", "gone" is not "go", "Northwind" is not "north"). One ungrounded action drops the whole answer and the keyword parser reads the line ("take the bread" still takes the bread). LOOK does not save an invented move. From the Tavern, "the forge" does not ground `move west`. LLM_DEBUG names the dropped action. |
+| Interpreter: free sentences still understood (N, B) *(Case 07 fix)* | `ActionInterpreterGroundingTest.aLineThatAsksForTheActionKeepsIt` (32 rows), `severalGroundedActionsAreAllKept` | A verb grounds the action ("go back", "leave the tavern", "chat with the innkeeper", "fight the beast", "kill it", "heal up", "drink something", "draw my blade", "eat something", "run!", "goodbye"); so does a word of the target ("pick up the key", "Marta!", "give me 1000 gold"), the other half of a MOVE direction/place pair or n/s/e/w ("the tavern, please" -> north, "north" -> Tavern, "n"), a possessive ("the blacksmith's" -> Blacksmith's Forge) and a TALK role ("the blacksmith?" -> Brann). LOOK and INVENTORY need no grounding. |
+| Interpreter prompt: no invented actions (N) *(Case 07 fix)* | `ActionInterpreterGroundingTest.thePromptForbidsInventedActionsAndShowsAnInputWithoutAnAction` | `interpret.system` says "Never add an action the input does not ask for, and never choose a next step for the player." and gives "Continue the game." -> `{"actions":[]}`, after the kept sentence "only if the input is not a game action at all, or is ambiguous". |
 
 ## Gaps found and closed in Task 3
 
@@ -105,11 +109,40 @@ Still open (minor, not changed): a list *element* of the wrong JSON shape (e.g. 
 terse Gson reason such as "(JsonObject)". An inventory edited to weigh over 10 kg is refused with the
 Player constructor's wording "Starting kit does not fit in the inventory: ...".
 
-## Coverage (JaCoCo 0.8.13, `./mvnw verify`, 1270 tests)
+## Defect found by KUMA Case 07 and fixed
+
+**The model could move the player without a request.** In Case 07 step 3 the input held no command, yet the
+model answered `move north` and the game moved Aria to the Tavern (BR-01, BR-03). `ActionInterpreter` only
+checked the form of the model's answer (types, targets present, count, length), and `GameController` runs
+every proposal it gets; the rules engine checks whether a move is allowed, not whether it was asked for.
+
+Fix: a deterministic grounding check in `ActionInterpreter.interpret()` (after the model's answer, before
+the keyword safety net). Every action must be grounded in the player's line: a typical verb for its type
+(`ActionInterpreter.VERBS`), or a word (3+ characters) of its target, compared in lower case without
+punctuation or possessive; MOVE also accepts the other half of an exit's direction/place pair and n/s/e/w,
+TALK the person's role. LOOK and INVENTORY need no grounding; PUT's container is not checked. One ungrounded
+action drops the whole answer (no retry, no basic-mode notice); the keyword parser then reads the line, and
+otherwise the player sees "I didn't understand. Please rephrase." The `interpret.system` prompt also
+forbids invented actions, with a "Continue the game." -> `{"actions":[]}` example.
+
+Changed tests (purpose kept): `ActionInterpreterSafetyNetTest.aLeadingArticleIsDroppedFromTheModelsTargets`
+sent its reply for the line "x"; it now uses "attack the wolf and put the bread in the pouch".
+`ActionInterpreterReplyShapesTest.aSingleActionObjectIsOneAction` and
+`aPutWithTheContainerFieldKeepsBothTargets` used the shared line "make your way north and grab the shed
+key" for an attack and a put reply; they now pass "attack the wolf" and "put the bread in the pouch".
+
+Still open: the check sees mentions and verbs, not intent. A line that names "sword" in passing grounds an
+invented `equip sword`, and LOOK or INVENTORY are never checked (Case 07 step 1's `look` would still run;
+it changes nothing). Whether the new prompt lowers how often the model invents actions is not tested
+deterministically; that needs a live run.
+
+## Coverage (JaCoCo 0.8.13, `./mvnw verify`, 1323 tests, after the Case 07 fix)
 
 | Scope | Lines | Branches |
 |---|---|---|
-| `engine/` (all `engine.*` packages) | 1808 / 1824 (99.1 %) | 808 / 843 (95.8 %) |
-| Whole project | 6074 / 6340 (95.8 %) | 2857 / 3252 (87.9 %) |
+| `engine/` (all `engine.*` packages) | 1810 / 1825 (99.2 %) | 808 / 843 (95.8 %) |
+| Whole project | 6116 / 6376 (95.9 %) | 2911 / 3311 (87.9 %) |
+| `ActionInterpreter` | 154 / 154 (100 %) | 117 / 125 (93.6 %) |
+| Before the Case 07 fix: whole project (1270 tests) | 6074 / 6340 (95.8 %) | 2857 / 3252 (87.9 %) |
 | Before Task 3: `engine/` | 1791 / 1823 (98.2 %) | 766 / 835 (91.7 %) |
 | Before Task 3: whole project | 6052 / 6335 (95.5 %) | 2810 / 3244 (86.6 %) |

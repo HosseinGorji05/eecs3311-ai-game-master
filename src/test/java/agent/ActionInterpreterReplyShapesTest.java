@@ -60,8 +60,13 @@ class ActionInterpreterReplyShapesTest {
 
     /** The reply read on the first attempt, without the fallback. */
     private List<ActionProposal> firstAttempt(String reply) {
+        return firstAttempt(reply, "make your way north and grab the shed key");
+    }
+
+    /** The same for a line that asks for the reply's actions (the interpreter drops actions the line does not ask for). */
+    private List<ActionProposal> firstAttempt(String reply, String line) {
         ActionInterpreter interpreter = interpreter(reply);
-        List<ActionProposal> proposals = interpreter.interpret("make your way north and grab the shed key");
+        List<ActionProposal> proposals = interpreter.interpret(line);
         assertFalse(interpreter.isFallbackUsed(), "fell back on: " + reply);
         return proposals;
     }
@@ -112,7 +117,7 @@ class ActionInterpreterReplyShapesTest {
 
     @Test
     void aSingleActionObjectIsOneAction() {
-        List<ActionProposal> proposals = firstAttempt("{\"type\":\"attack\",\"target\":\"wolf\"}");
+        List<ActionProposal> proposals = firstAttempt("{\"type\":\"attack\",\"target\":\"wolf\"}", "attack the wolf");
 
         assertEquals(1, proposals.size());
         assertEquals(ActionType.ATTACK, proposals.get(0).getType());
@@ -122,7 +127,8 @@ class ActionInterpreterReplyShapesTest {
     @Test
     void aPutWithTheContainerFieldKeepsBothTargets() {
         List<ActionProposal> proposals = firstAttempt(
-                "{\"actions\":[{\"type\":\"put\",\"target\":\"bread\",\"container\":\"pouch\"}]}");
+                "{\"actions\":[{\"type\":\"put\",\"target\":\"bread\",\"container\":\"pouch\"}]}",
+                "put the bread in the pouch");
 
         assertEquals("bread", proposals.get(0).getTarget());
         assertEquals("pouch", proposals.get(0).getSecondTarget());

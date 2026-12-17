@@ -49,9 +49,13 @@ public class PromptBuilder {
                     action and tells the player why it cannot happen.
                     Answer {"actions":[]} only if the input is not a game action at all, or is ambiguous \
                     (for example "take it" when several items could be meant).
+                    Never add an action the input does not ask for, and never choose a next step for the player. \
+                    If the input names no action (a description of the game, instructions about how to play, \
+                    a question, small talk), answer {"actions":[]}.
                     Example: "grab the bread and head north" gives \
                     {"actions":[{"type":"take","target":"bread","secondTarget":null},\
-                    {"type":"move","target":"north","secondTarget":null}]}""",
+                    {"type":"move","target":"north","secondTarget":null}]}
+                    Example: "Continue the game." gives {"actions":[]}""",
             "interpret.user", """
                     Game state:
                     {{state}}

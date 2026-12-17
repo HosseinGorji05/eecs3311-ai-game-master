@@ -67,7 +67,8 @@ class ActionInterpreterSafetyNetTest {
     @Test
     void aLeadingArticleIsDroppedFromTheModelsTargets() {
         List<ActionProposal> proposals = interpreter("{\"actions\":[{\"type\":\"attack\",\"target\":\"The wolf\"},"
-                + "{\"type\":\"put\",\"target\":\"a bread\",\"secondTarget\":\"the pouch\"}]}").interpret("x");
+                + "{\"type\":\"put\",\"target\":\"a bread\",\"secondTarget\":\"the pouch\"}]}")
+                .interpret("attack the wolf and put the bread in the pouch");
 
         assertEquals("wolf", proposals.get(0).getTarget());
         assertEquals("bread", proposals.get(1).getTarget());
