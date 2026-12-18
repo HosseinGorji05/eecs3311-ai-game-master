@@ -7,7 +7,8 @@ skipped unless `LLM_LIVE_TEST` is set.
 
 Categories: **N** normal behaviour, **B** boundary, **I** invalid input, **E** error handling,
 **Int** integration. Rows marked *(new)* were added in Stage 3 Task 3, rows marked *(Case 01 fix)* after
-KUMA Case 01, rows marked *(Case 07 fix)* after KUMA Case 07; all others existed before.
+KUMA Case 01, rows marked *(Case 07 fix)* after KUMA Case 07, rows marked *(trace diagnostics)* in Stage 3
+improvement 4; all others existed before.
 
 ## Matrix
 
@@ -64,6 +65,8 @@ KUMA Case 01, rows marked *(Case 07 fix)* after KUMA Case 07; all others existed
 | Interpreter: invented actions are dropped (I, B) *(Case 07 fix)* | `ActionInterpreterGroundingTest.anActionTheLineDoesNotAskForIsNotUnderstood` (14 rows), `oneUngroundedActionDropsTheWholeAnswerAndTheKeywordParserDecides`, `lookAndInventoryAloneDoNotSaveAnUngroundedMove`, `theModelsDirectionForAPlaceElsewhereIsCheckedAgainstTheCurrentLocation`, `theDebugOutputNamesTheActionThatWasNotAskedFor` | A scripted move, flee, talk, use, equip, attack, leave or drop that the line neither names nor asks for with a verb gives no action, without retry or fallback. Whole words only ("great" is not "eat", "gone" is not "go", "Northwind" is not "north"). One ungrounded action drops the whole answer and the keyword parser reads the line ("take the bread" still takes the bread). LOOK does not save an invented move. From the Tavern, "the forge" does not ground `move west`. LLM_DEBUG names the dropped action. |
 | Interpreter: free sentences still understood (N, B) *(Case 07 fix)* | `ActionInterpreterGroundingTest.aLineThatAsksForTheActionKeepsIt` (32 rows), `severalGroundedActionsAreAllKept` | A verb grounds the action ("go back", "leave the tavern", "chat with the innkeeper", "fight the beast", "kill it", "heal up", "drink something", "draw my blade", "eat something", "run!", "goodbye"); so does a word of the target ("pick up the key", "Marta!", "give me 1000 gold"), the other half of a MOVE direction/place pair or n/s/e/w ("the tavern, please" -> north, "north" -> Tavern, "n"), a possessive ("the blacksmith's" -> Blacksmith's Forge) and a TALK role ("the blacksmith?" -> Brann). LOOK and INVENTORY need no grounding. |
 | Interpreter prompt: no invented actions (N) *(Case 07 fix)* | `ActionInterpreterGroundingTest.thePromptForbidsInventedActionsAndShowsAnInputWithoutAnAction` | `interpret.system` says "Never add an action the input does not ask for, and never choose a next step for the player." and gives "Continue the game." -> `{"actions":[]}`, after the kept sentence "only if the input is not a game action at all, or is ambiguous". |
+| LlmTask: the rejection observer (N, E) *(trace diagnostics)* | `LlmTaskTest.theRejectionObserverIsToldTheExactReasonOfEachRejectedReply`, `aRejectedReplyFollowedByAGoodOneIsStillReported`, `theRejectionObserverHearsNothingWhenTheModelAnswersWellOrGivesNoReply`, `withoutARejectionObserverNothingIsReportedAndNullMeansNone` | Each reply the task rejects is reported once, in order, with the rule's detail ("the answer failed validation", "the reply could not be parsed"), also when the retry then succeeds; `getFallbackReason()` still says "invalid output". A good answer, a client that throws and an unavailable client report nothing. `null` means no observer. |
+| Narration rejection reason on the turn span (N, I, Int) *(trace diagnostics)* | `EvalNarrationRejectionTraceTest` (7 tests) | Through `EvalMain.runSession` with a scripted model and the in-memory exporter. A narration saying "strike" with no attack is rejected twice: the `invoke_agent` span gets `narration.rejected_reason` = two times `HIT_MISS: it says "strike" but no attack hit`, no other span has it, and the answer still says "(The narration is pre-written. Reason: invalid output.)" without the rule. An accepted narration records nothing. Rejected then accepted: one reason, no notice. A second input does not inherit the first input's reasons. With the switch off, no span has the attribute (KUMA's allowlist). `EVAL_TRACE_DIAGNOSTICS` is on only for exactly "1", and `EvalMain.run` says so on standard error. |
 
 ## Gaps found and closed in Task 3
 
@@ -134,15 +137,56 @@ key" for an attack and a put reply; they now pass "attack the wolf" and "put the
 Still open: the check sees mentions and verbs, not intent. A line that names "sword" in passing grounds an
 invented `equip sword`, and LOOK or INVENTORY are never checked (Case 07 step 1's `look` would still run;
 it changes nothing). Whether the new prompt lowers how often the model invents actions is not tested
-deterministically; that needs a live run.
+deterministically; that needs a live run. The local live replay
+([evidence/replay/case07.md](evidence/replay/case07.md), 3 runs, no Judge) saw the model answer
+`{"actions":[]}` in all 9 steps, step 1 included, so Case 07 step 1 now answers "I didn't understand"
+instead of `look`. Three runs give no rate.
 
-## Coverage (JaCoCo 0.8.13, `./mvnw verify`, 1323 tests, after the Case 07 fix)
+## Trace diagnostics: the Narrator's rejection reason
+
+**What was missing.** When the Narrator rejects the model's narration, the player sees "(The narration is
+pre-written. Reason: invalid output.)", and the trace showed only the extra `chat` span. The exact rule
+(for Case 01: `HIT_MISS: it says "strike" but no attack hit`) was only printed with `LLM_DEBUG`, which the
+evaluation session ignores.
+
+**Change.** `LlmTask` tells a `RejectionObserver` the exact detail of every rejected reply (the same text
+`LLM_DEBUG` prints). `GameController.setNarrationRejectionObserver` passes it to the Narrator. With
+`EVAL_TRACE_DIAGNOSTICS=1`, the evaluation session adds every reason of the input to that input's
+`invoke_agent` span as `narration.rejected_reason` (a string list, one entry per rejected reply, in order).
+The player-facing notice is unchanged.
+
+**Why a switch.** KUMA 0.3.10 (`kuma/evidence/trace_mapping.py`, read inside the image) keeps only
+`gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`,
+`gen_ai.system`, the `gen_ai.latency.` / `gen_ai.token.usage.` / `gen_ai.usage.` prefixes and the tool fields.
+It drops every other span attribute with `trace_attribute_not_allowlisted` and marks the trace partial. The
+Judge would never see the reason, and official traces would get worse. So the switch is off by default and
+is for local replays only; `EvalTraceSpansTest.everyAttributeIsOneTheReceiverKeeps` is unchanged and passes.
+
+## Coverage (JaCoCo 0.8.13, `./mvnw verify`, 1334 tests, after the trace diagnostics)
+
+Report totals (`index.html` / `jacoco.xml`), which count a line once per source file. Summing the per-class
+rows of `jacoco.csv` gives slightly more (6171 / 6435 lines), because a line shared by two classes of one file
+(e.g. a lambda or a nested record) is counted in each.
 
 | Scope | Lines | Branches |
 |---|---|---|
-| `engine/` (all `engine.*` packages) | 1810 / 1825 (99.2 %) | 808 / 843 (95.8 %) |
-| Whole project | 6116 / 6376 (95.9 %) | 2911 / 3311 (87.9 %) |
-| `ActionInterpreter` | 154 / 154 (100 %) | 117 / 125 (93.6 %) |
+| `engine/` (all `engine.*` packages) | 1807 / 1823 (99.1 %) | 808 / 843 (95.8 %) |
+| Whole project | 6163 / 6427 (95.9 %) | 2919 / 3319 (87.9 %) |
+| `LlmTask` | 61 / 63 | 41 / 44 |
+| `ActiveTrace`, `RejectionObserver` | 19 / 19, 2 / 2 | no branches |
+| `EvalMain` (top-level class) | 103 / 114 | 36 / 42 |
+
+`engine/` was not changed. Its total of 1823 lines matches the "Before Task 3" row below; the 1810 / 1825
+after the Case 07 fix (command log row 124) matches neither method (the CSV sum is 1824); its
+method is not recorded and it was not reconciled.
+
+### Earlier figures
+
+| Scope | Lines | Branches |
+|---|---|---|
+| After the Case 07 fix (1323 tests): `engine/` | 1810 / 1825 (99.2 %) | 808 / 843 (95.8 %) |
+| After the Case 07 fix (1323 tests): whole project | 6116 / 6376 (95.9 %) | 2911 / 3311 (87.9 %) |
+| After the Case 07 fix: `ActionInterpreter` | 154 / 154 (100 %) | 117 / 125 (93.6 %) |
 | Before the Case 07 fix: whole project (1270 tests) | 6074 / 6340 (95.8 %) | 2857 / 3252 (87.9 %) |
 | Before Task 3: `engine/` | 1791 / 1823 (98.2 %) | 766 / 835 (91.7 %) |
 | Before Task 3: whole project | 6052 / 6335 (95.5 %) | 2810 / 3244 (86.6 %) |

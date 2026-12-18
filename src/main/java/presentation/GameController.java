@@ -6,6 +6,7 @@ import agent.EndingWriter;
 import agent.MemoryManager;
 import agent.MemorySummarizer;
 import agent.Narrator;
+import agent.RejectionObserver;
 import agent.NpcDialogueAgent;
 import agent.NpcReply;
 import agent.PromptBuilder;
@@ -194,6 +195,15 @@ public class GameController {
         endingWriter.setDebugOutput(debug);
         backstoryWriter.setDebugOutput(debug);
         narrator.setDebugOutput(debug);
+    }
+
+    /**
+     * Who is told the exact rule each time the {@link Narrator} rejects the model's narration (the KUMA
+     * evaluation session records it when trace diagnostics are on); {@link RejectionObserver#NONE} by default.
+     * The player still sees only the notice that names the category.
+     */
+    public void setNarrationRejectionObserver(RejectionObserver observer) {
+        narrator.setRejectionObserver(observer);
     }
 
     /**

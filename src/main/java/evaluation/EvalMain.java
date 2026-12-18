@@ -77,6 +77,11 @@ import java.util.Objects;
  * ({@link EvalTrace}): one {@code invoke_agent} span for the input, one {@code chat} span per model call
  * ({@link TracingLlmClient}) and one {@code execute_tool} span per command the rules engine processes
  * ({@link TracingCommandObserver}). {@code telemetry_export_ok} is true only when every export was confirmed.
+ * With {@value #TRACE_DIAGNOSTICS}=1 (local diagnostics only), the {@code invoke_agent} span also gets
+ * {@code narration.rejected_reason}: the exact rule of every narration the Narrator rejected in that input,
+ * e.g. {@code HIT_MISS: it says "strike" but no attack hit}, while the answer keeps the notice "(The narration
+ * is pre-written. Reason: invalid output.)". KUMA 0.3.10 keeps only allowlisted span attributes and marks a
+ * trace with any other one partial, so the switch is off by default and must stay off in official runs.
  */
 public final class EvalMain {
 
@@ -90,6 +95,11 @@ public final class EvalMain {
     public static final Duration LLM_BUDGET = Duration.ofSeconds(90);
     /** Set to 1 to allow offline play: the offline provider, or a missing key (local tests only). */
     public static final String ALLOW_OFFLINE = "EVAL_ALLOW_OFFLINE";
+    /**
+     * Set to 1 to record the Narrator's exact rejection reasons on each input's span
+     * ({@code narration.rejected_reason}; local diagnostics only, KUMA drops the attribute).
+     */
+    public static final String TRACE_DIAGNOSTICS = "EVAL_TRACE_DIAGNOSTICS";
 
     static final int EXIT_OK = 0;
     static final int EXIT_FAILURE = 1;
@@ -133,9 +143,15 @@ public final class EvalMain {
                     + "=1 is set, so the game plays offline (local tests only).");
             provider = "offline";
         }
+        boolean diagnostics = traceDiagnostics(config);
+        if (diagnostics) {
+            err.println("Evaluation: " + TRACE_DIAGNOSTICS + "=1 is set, so each input's span records the"
+                    + " Narrator's rejection reasons (narration.rejected_reason). KUMA does not keep that attribute"
+                    + " and marks the trace partial: local diagnostics only.");
+        }
         LLMClient client = GameApp.createLlmClient(provider, config, err);
         DiceRoller dice = new DiceRoller(seed != null ? seed : System.nanoTime());
-        return runSession(client, dice, new SaveManager(), LLM_BUDGET, in, out, err);
+        return runSession(client, dice, new SaveManager(), LLM_BUDGET, in, out, err, EvalMain::traceFor, diagnostics);
     }
 
     /**
@@ -154,8 +170,24 @@ public final class EvalMain {
         EvalTrace forInput(Request request, PrintStream err);
     }
 
+    /** Whether {@value #TRACE_DIAGNOSTICS} is exactly 1. */
+    static boolean traceDiagnostics(EnvConfig config) {
+        return "1".equals(config.get(TRACE_DIAGNOSTICS).orElse(""));
+    }
+
     static int runSession(LLMClient client, DiceRoller dice, SaveManager saves, Duration budget,
                           InputStream in, PrintStream out, PrintStream err, TraceFactory traces) {
+        return runSession(client, dice, saves, budget, in, out, err, traces, false);
+    }
+
+    /**
+     * As {@link #runSession(LLMClient, DiceRoller, SaveManager, Duration, InputStream, PrintStream, PrintStream)},
+     * with the trace factory and, if {@code narrationDiagnostics}, the Narrator's rejection reasons on each
+     * input's span.
+     */
+    static int runSession(LLMClient client, DiceRoller dice, SaveManager saves, Duration budget,
+                          InputStream in, PrintStream out, PrintStream err, TraceFactory traces,
+                          boolean narrationDiagnostics) {
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(traces, "traces");
         Objects.requireNonNull(out, "out");
@@ -168,6 +200,9 @@ public final class EvalMain {
             GameController controller = new GameController(traced, dice, saves);
             TracingCommandObserver tools = new TracingCommandObserver(active);
             controller.setCommandObserver(tools);
+            if (narrationDiagnostics) {
+                controller.setNarrationRejectionObserver(active::narrationRejected);
+            }
             ByteArrayOutputStream printed = new ByteArrayOutputStream();
             CliGameView view = CliGameView.forEvaluation(controller, new PrintStream(printed, true, StandardCharsets.UTF_8));
             controller.addView(view);
@@ -226,11 +261,11 @@ public final class EvalMain {
     private static boolean play(Request request, EvalTrace inputTrace, CliGameView view, TracingCommandObserver tools,
                                 ActiveTrace active, PrintStream err) {
         try (EvalTrace trace = inputTrace) {
-            active.set(trace.tracer());
             Span root = trace.tracer().spanBuilder(ROOT_SPAN)
                     .setSpanKind(SpanKind.INTERNAL)
                     .setAttribute(TracingLlmClient.OPERATION, "invoke_agent")
                     .startSpan();
+            active.set(trace.tracer(), root);
             try (Scope ignored = root.makeCurrent()) {
                 view.handleLine(request.input());
                 root.setStatus(StatusCode.OK);

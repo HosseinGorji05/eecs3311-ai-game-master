@@ -7,6 +7,7 @@ This folder holds the saved KUMA output for the ten official Cases and for one r
 - `official/`: the ten official runs. For each run, `run_<id>.json` is the Judge's report and `run_<id>-case.json` is the Case KUMA generated (title, three prompts, integrity hashes).
 - `retest/`: the one retest run that finished, with the same two files, plus [retest/answers.md](retest/answers.md).
 - [answers.md](answers.md): the agent's answer to every step of the ten official runs, with the prompt, model calls and tool calls.
+- `replay/`: a local live replay of Cases 01 and 07 on commit `5577ab2`, with no KUMA Judge: [replay/case01.md](replay/case01.md) and [replay/case07.md](replay/case07.md). See [Local replay](#local-replay-no-kuma) below.
 - `screenshots/`: terminal screenshots taken while the official Cases ran.
 
 ## Official runs
@@ -33,6 +34,7 @@ Screenshot `01a.png` shows the saved console log of Case 01. The others show `ku
 | Official 01 to 04 (2026-12-09, 00:42Z to 01:06Z) | `0531535` | `f2bb307466e5422c...` | before the "the agent is only the game" sentence |
 | Official 05 to 10 (2026-12-09, 01:24Z to 03:43Z) | `6d1c212` | `f2bb307466e5422c...` | `1de40f7f122f2eb8...` |
 | Retest (2026-12-16, 00:13Z to 00:21Z) | `5f500c8` (narration fix) | `02b165b39cc81403abb2e3b4de9d3b4ff8069a8434b2df5a645188885d9954b8` | `73976df7d39c64a3...` |
+| Local replay (2026-12-17, no KUMA) | `5577ab2` (Case 07 fix) | `ed2a964212c4f5e2fdde3df4da3af5c986a1232a6464433f92149097088b6d01` | not used (no KUMA) |
 
 The jar for the retest was built from the source tree that was committed as `5f500c8` (command log rows 98 to 102). Before writing this file, the jar inside the image `java-agent-eval:course` was hashed with a throwaway container (`docker run --rm --network none --entrypoint sha256sum ...`, no keys passed, KUMA not started). It equals `kuma/my-agent.jar`, and the image's `requirement.md` equals `kuma/requirement.md`. The image was created at 2026-12-16T00:01:21Z; `docker images` lists it as `cd83942a9e7f`, while `docker build -q` printed `f7cf45192e6b` (row 102). The two IDs were not reconciled; the file hashes inside the image are what was checked.
 
@@ -73,3 +75,9 @@ The retest ran on the fixed agent (`5f500c8`) after the ten official Cases. It i
 | `run_41f461c82afa4d69ae283b6fe69476d4` | [report](retest/run_41f461c82afa4d69ae283b6fe69476d4.json), [case](retest/run_41f461c82afa4d69ae283b6fe69476d4-case.json), [answers](retest/answers.md) | issue (3) | none |
 
 Case: "Checkpoint the Shed Key, Compact, and Continue the Quest" (`case_0b9a0163113a414b80590983e439df86`). No narration fell back to pre-written text in this run.
+
+## Local replay (no KUMA)
+
+`replay/` holds a local live replay of the two Cases that the fixes target: Case 01 (pre-written narration on "talk to Marta", fixed in `5f500c8`) and Case 07 (a move the player did not ask for, fixed in `5577ab2`). The jar was built from `5577ab2` (`ed2a9642...`). Each Case's three prompts were sent verbatim to `java -jar kuma/my-agent.jar --eval-session --seed 42`, one JSON line each as `kuma/java_session.py` sends them, three times per Case, with the real model (DeepSeek, `deepseek-flash`). KUMA was not run, so **no Judge verdict exists for these answers**. A local OTLP receiver on 127.0.0.1 stood in for KUMA's and gave the span counts. Each file has the setup, the inputs, the old KUMA answer and the three new answers side by side, and a short result (command log rows 127 to 134).
+
+These are not official runs or retests. They are not counted in the ten official results, the run log or the analyses' summary table.

@@ -25,7 +25,8 @@ import java.util.Objects;
  * category ("LLM unavailable: HTTP 401 (API key rejected)", "invalid output", ...). With a debug
  * output set, every failed attempt also prints its reason (for invalid output the exact rule the reply
  * broke, see {@link #describeUnparsable} and {@link #describeInvalid}) and the model's raw reply there.
- * Requests, headers and keys are never printed.
+ * Requests, headers and keys are never printed. A {@link RejectionObserver} is told that exact rule for every
+ * rejected reply, whether or not the task then falls back.
  *
  * @param <I> what the task works on, e.g. the player's text
  * @param <O> what it produces, e.g. a list of action proposals
@@ -44,6 +45,7 @@ public abstract class LlmTask<I, O> {
     private boolean fallbackUsed;
     private String fallbackReason;
     private PrintStream debug;
+    private RejectionObserver rejections = RejectionObserver.NONE;
 
     protected LlmTask(LLMClient llm, PromptBuilder prompts, ResponseParser parser, GameState state) {
         this.llm = Objects.requireNonNull(llm, "llm");
@@ -67,6 +69,9 @@ public abstract class LlmTask<I, O> {
                 return outcome.output();
             }
             fallbackReason = outcome.reason();
+            if (INVALID_OUTPUT.equals(outcome.reason())) {
+                rejections.replyRejected(outcome.detail());
+            }
             printDebug(attempt, outcome);
             if (outcome.permanent()) {
                 break;
@@ -97,6 +102,11 @@ public abstract class LlmTask<I, O> {
     /** Where failed attempts are described (e.g. {@code System.err}); {@code null} turns this off. */
     public void setDebugOutput(PrintStream debug) {
         this.debug = debug;
+    }
+
+    /** Who is told the exact reason of each rejected reply; {@code null} means {@link RejectionObserver#NONE}. */
+    public void setRejectionObserver(RejectionObserver observer) {
+        this.rejections = observer == null ? RejectionObserver.NONE : observer;
     }
 
     protected abstract LlmRequest buildPrompt(I input);

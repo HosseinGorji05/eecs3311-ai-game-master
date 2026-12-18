@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -245,5 +246,53 @@ class LlmTaskTest {
             System.setErr(originalErr);
         }
         assertEquals("", bytes.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void theRejectionObserverIsToldTheExactReasonOfEachRejectedReply() {
+        List<String> reasons = new ArrayList<>();
+        NumberTask task = new NumberTask(new CountingClient(false, "-5", "seven"));
+        task.setRejectionObserver(reasons::add);
+
+        assertEquals(-1, task.run("number please"));
+        assertEquals(List.of("the answer failed validation", "the reply could not be parsed"), reasons,
+                "one call per rejected reply, in order, with the rule's detail and not the category");
+        assertEquals(LlmTask.INVALID_OUTPUT, task.getFallbackReason(), "the category is unchanged");
+    }
+
+    @Test
+    void aRejectedReplyFollowedByAGoodOneIsStillReported() {
+        List<String> reasons = new ArrayList<>();
+        NumberTask task = new NumberTask(new CountingClient(false, "-5", "4"));
+        task.setRejectionObserver(reasons::add);
+
+        assertEquals(4, task.run("number please"));
+        assertFalse(task.isFallbackUsed());
+        assertEquals(List.of("the answer failed validation"), reasons);
+    }
+
+    @Test
+    void theRejectionObserverHearsNothingWhenTheModelAnswersWellOrGivesNoReply() {
+        List<String> reasons = new ArrayList<>();
+        NumberTask answered = new NumberTask(new CountingClient(false, "7"));
+        answered.setRejectionObserver(reasons::add);
+        answered.run("x");
+        NumberTask throwing = new NumberTask(new CountingClient(true));
+        throwing.setRejectionObserver(reasons::add);
+        throwing.run("x");
+        NumberTask unavailable = new NumberTask(new CountingClient(false));
+        unavailable.setRejectionObserver(reasons::add);
+        unavailable.run("x");
+
+        assertEquals(List.of(), reasons, "only a reply the model gave and the task rejected is reported");
+    }
+
+    @Test
+    void withoutARejectionObserverNothingIsReportedAndNullMeansNone() {
+        NumberTask task = new NumberTask(new CountingClient(false, "-5", "seven"));
+        task.setRejectionObserver(null);
+
+        assertEquals(-1, task.run("number please"));
+        assertTrue(task.isFallbackUsed());
     }
 }
