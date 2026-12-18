@@ -171,7 +171,7 @@ rows of `jacoco.csv` gives slightly more (6171 / 6435 lines), because a line sha
 | Scope | Lines | Branches |
 |---|---|---|
 | `engine/` (all `engine.*` packages) | 1807 / 1823 (99.1 %) | 808 / 843 (95.8 %) |
-| Whole project | 6163 / 6427 (95.9 %) | 2919 / 3319 (87.9 %) |
+| Whole project (clean build of a fresh clone) | 6166 / 6432 (95.9 %) | 2919 / 3319 (87.9 %) |
 | `LlmTask` | 61 / 63 | 41 / 44 |
 | `ActiveTrace`, `RejectionObserver` | 19 / 19, 2 / 2 | no branches |
 | `EvalMain` (top-level class) | 103 / 114 | 36 / 42 |
